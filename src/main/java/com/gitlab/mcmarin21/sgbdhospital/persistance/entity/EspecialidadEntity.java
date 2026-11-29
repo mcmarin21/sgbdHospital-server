@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 public class EspecialidadEntity {
 
     @Id
-    @Column(name = "id_direccion")
+    @Column(name = "idEspecialidad")
     private int id;
 
     @NotNull

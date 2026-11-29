@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 public class ConsultorioEntity {
 
     @Id
-    @Column(name = "id_consultorio")
+    @Column(name = "idConsultorio")
     private int id;
 
     @NotNull

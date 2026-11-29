@@ -10,7 +10,7 @@ import org.hibernate.validator.constraints.Length;
 public class UsuarioEntity {
 
     @Id
-    @Column(name = "id_usuario")
+    @Column(name = "idUsuario")
     private int id;
 
     @NotNull

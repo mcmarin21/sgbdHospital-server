@@ -10,7 +10,7 @@ import org.hibernate.validator.constraints.Length;
 public class TipoEnfermedadCEntity {
 
     @Id
-    @Column(name = "id_tipo_enfermedadc")
+    @Column(name = "idTipoEnfermedadc")
     private Integer id;
 
     @NotNull
