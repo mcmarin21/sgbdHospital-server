@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
@@ -13,10 +14,12 @@ public class EspecialidadEntity {
     @Column(name = "id_direccion")
     private int id;
 
-    @Column(length = 20, nullable = false)
+    @NotNull
+    @Column(length = 20)
     private String nombre;
 
-    @Column(precision = 6, scale = 2, nullable = false)
+    @NotNull
+    @Column(precision = 6, scale = 2)
     private BigDecimal precio;
 
 }

@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.NotNull;
 
 @Entity(name = "Direccion")
 public class DireccionEntity {
@@ -11,24 +12,30 @@ public class DireccionEntity {
     @Column(name = "id_direccion")
     private Integer id;
 
-    @Column(name = "codigo_p",length = 5, nullable = false)
+    @NotNull
+    @Column(name = "codigo_p",length = 5)
     private String codigoP;
 
-    @Column(length = 40, nullable = false)
+    @NotNull
+    @Column(length = 40)
     private String calle;
 
-    @Column(length = 4, nullable = false)
+    @NotNull
+    @Column(length = 4)
     private String numExt;
 
-    @Column(length = 4, nullable = false)
+    @Column(length = 4)
     private String numInt;
 
-    @Column(length = 30, nullable = false)
+    @NotNull
+    @Column(length = 30)
     private String localidad;
 
-    @Column(length = 20, nullable = false)
+    @NotNull
+    @Column(length = 20)
     private String municipio;
 
-    @Column(length = 20, nullable = false)
+    @NotNull
+    @Column(length = 20)
     private String entidadFed;
 }

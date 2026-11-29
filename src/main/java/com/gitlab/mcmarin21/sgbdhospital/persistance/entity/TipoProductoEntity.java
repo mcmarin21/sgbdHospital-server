@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.validation.constraints.NotNull;
 
 @Entity(name = "TipoProducto")
 public class TipoProductoEntity {
@@ -11,6 +12,7 @@ public class TipoProductoEntity {
     @Column(name = "idTipoProducto")
     private int id;
 
-    @Column(length = 20, nullable = false)
+    @NotNull
+    @Column(length = 20)
     private String tipoProducto;
 }
