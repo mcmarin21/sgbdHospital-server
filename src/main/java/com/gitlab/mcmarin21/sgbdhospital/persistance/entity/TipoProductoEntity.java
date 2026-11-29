@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.Length;
 
 @Entity(name = "TipoProducto")
 public class TipoProductoEntity {
@@ -13,6 +14,6 @@ public class TipoProductoEntity {
     private int id;
 
     @NotNull
-    @Column(length = 20)
+    @Length(max = 20)
     private String tipoProducto;
 }

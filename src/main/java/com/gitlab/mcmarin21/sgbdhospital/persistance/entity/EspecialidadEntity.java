@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.Length;
 
 import java.math.BigDecimal;
 
@@ -15,7 +16,7 @@ public class EspecialidadEntity {
     private int id;
 
     @NotNull
-    @Column(length = 20)
+    @Length(max = 20)
     private String nombre;
 
     @NotNull

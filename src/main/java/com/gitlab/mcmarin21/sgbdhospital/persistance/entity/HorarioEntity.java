@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.Length;
 
 import java.sql.Time;
 
@@ -21,6 +22,6 @@ public class HorarioEntity {
     private Time horaFin;
 
     @NotNull
-    @Column(length = 10)
+    @Length(max = 10)
     private String dia;
 }

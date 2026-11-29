@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.Length;
 
 @Entity(name = "Direccion")
 public class DireccionEntity {
@@ -17,25 +18,25 @@ public class DireccionEntity {
     private String codigoP;
 
     @NotNull
-    @Column(length = 40)
+    @Length(max = 40)
     private String calle;
 
     @NotNull
-    @Column(length = 4)
+    @Length(max = 4)
     private String numExt;
 
-    @Column(length = 4)
+    @Length(max = 4)
     private String numInt;
 
     @NotNull
-    @Column(length = 30)
+    @Length(max = 30)
     private String localidad;
 
     @NotNull
-    @Column(length = 20)
+    @Length(max = 20)
     private String municipio;
 
     @NotNull
-    @Column(length = 20)
+    @Length(max = 20)
     private String entidadFed;
 }
