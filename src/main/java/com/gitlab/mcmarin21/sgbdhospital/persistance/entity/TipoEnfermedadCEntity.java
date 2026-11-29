@@ -4,7 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
-@Entity(name = "tipo_enfermedadc")
+@Entity(name = "TipoEnfermedad")
 public class TipoEnfermedadCEntity {
 
     @Id
