@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import org.hibernate.validator.constraints.Length;
 
+import java.util.Set;
+
 @Entity(name = "Alergia")
 public class AlergiaEntity {
 
@@ -19,4 +21,7 @@ public class AlergiaEntity {
     @NotNull
     @Length(max = 30)
     private String alergia;
+
+    @ManyToMany(mappedBy = "alergias")
+    private Set<PacienteEntity> pacientes;
 }
