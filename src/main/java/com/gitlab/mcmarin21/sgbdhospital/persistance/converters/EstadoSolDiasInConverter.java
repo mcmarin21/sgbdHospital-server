@@ -1,4 +1,4 @@
-package com.gitlab.mcmarin21.sgbdhospital.persistance.entity.converters;
+package com.gitlab.mcmarin21.sgbdhospital.persistance.converters;
 
 import com.gitlab.mcmarin21.sgbdhospital.persistance.enums.EstadoSolDiasIn;
 import jakarta.persistence.AttributeConverter;

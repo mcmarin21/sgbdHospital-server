@@ -1,4 +1,4 @@
-package com.gitlab.mcmarin21.sgbdhospital.persistance.entity.keys;
+package com.gitlab.mcmarin21.sgbdhospital.persistance.keys;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;

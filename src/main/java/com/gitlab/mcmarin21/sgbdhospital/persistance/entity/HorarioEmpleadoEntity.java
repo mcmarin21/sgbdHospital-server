@@ -1,6 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 
-import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.keys.HorarioEmpleadoKey;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.keys.HorarioEmpleadoKey;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
