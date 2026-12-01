@@ -1,6 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -40,6 +41,10 @@ public class Cita {
 
     @OneToMany(mappedBy = "idCita")
     private Set<Receta> recetas = new LinkedHashSet<>();
+    @NotNull
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "id_estado_cita", nullable = false)
+    private EstadoCita idEstadoCita;
 
 
 }
