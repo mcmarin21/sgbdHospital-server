@@ -33,8 +33,8 @@ public class Paciente {
     @JoinColumn(name = "id_direccion", nullable = false)
     private Direccion idDireccion;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "id_motivo_baja", nullable = false)
+    @ManyToOne(optional = true)
+    @JoinColumn(name = "id_motivo_baja")
     private MotivoBaja idMotivoBaja;
 
     @ManyToOne(optional = false)
