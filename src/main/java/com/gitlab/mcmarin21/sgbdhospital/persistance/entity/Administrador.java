@@ -15,6 +15,7 @@ import lombok.Setter;
         columnNames = {"id_empleado"})})
 public class Administrador {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_administrador", nullable = false)
     private Integer id;
 

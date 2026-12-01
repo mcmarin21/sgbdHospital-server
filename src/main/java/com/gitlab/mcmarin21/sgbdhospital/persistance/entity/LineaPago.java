@@ -17,6 +17,7 @@ import java.sql.Timestamp;
 @Table(name = "linea_pago", schema = "dbo")
 public class LineaPago {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_linea_pago", nullable = false)
     private Integer id;
 

@@ -19,6 +19,7 @@ import java.util.Set;
 @Table(name = "cita", schema = "dbo")
 public class Cita {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_cita", nullable = false)
     private Integer id;
 

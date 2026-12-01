@@ -16,6 +16,7 @@ import java.time.LocalDate;
 @Table(name = "sol_dias_inhabiles", schema = "dbo")
 public class SolDiasInhabile {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_solicitud", nullable = false)
     private Integer id;
 
