@@ -24,7 +24,7 @@ public class PacienteController {
         return pacienteService.registrar(request);
     }
 
-    @GetMapping("/login")
+    @GetMapping("/")
     public PacienteResponse login(@Valid @RequestBody LoginPacienteRequest request) {
         return pacienteService.login(request);
     }
