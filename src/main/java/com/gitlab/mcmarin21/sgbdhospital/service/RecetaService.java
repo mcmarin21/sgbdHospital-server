@@ -81,6 +81,43 @@ public class RecetaService {
         return toResponse(receta, tratamientos);
     }
 
+    @Transactional(readOnly = true)
+    public RecetaResponse consultar(Integer idCita, String cedulaProfesional) {
+        String cedula = cedulaProfesional.trim();
+
+        Cita cita = citaRepository.findById(idCita)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe la cita " + idCita));
+        boolean loHaAtendido = citaRepository.tieneCitaConDoctorEnEstados(
+                cita.getCurp().getCurp(), cedula, List.of(EstadosCita.EN_ATENCION, EstadosCita.ATENDIDA));
+        if (!loHaAtendido) {
+            throw new OperacionNoPermitidaException(
+                    "Solo los doctores que han atendido o atienden al paciente pueden consultar sus recetas");
+        }
+
+        RecetaRepository.RecetaImpresion r = recetaRepository.findImpresionPorCita(idCita)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cita " + idCita + " no tiene receta"));
+
+        return new RecetaResponse(
+                r.getFolio(),
+                r.getIdCita(),
+                NOMBRE_HOSPITAL,
+                r.getNombrePaciente(),
+                r.getEdadPaciente(),
+                r.getPeso(),
+                r.getEstatura(),
+                r.getNombreDoctor(),
+                r.getCedulaProfesional(),
+                r.getFechaConsulta(),
+                r.getFechaExpedicion(),
+                r.getDiagnostico(),
+                r.getObservacion(),
+                tratamientoRepository.findByIdReceta_IdOrderByIdAsc(r.getFolio()).stream()
+                        .map(t -> new RecetaResponse.TratamientoResponse(
+                                t.getMedicamento(), t.getDosis(), t.getDuracion(), t.getObservacion()))
+                        .toList()
+        );
+    }
+
     private EstadoCita estadoCita(String nombre) {
         return estadoCitaRepository.findByEstadoIgnoreCase(nombre)
                 .orElseThrow(() -> new IllegalStateException(

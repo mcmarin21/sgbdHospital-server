@@ -39,20 +39,7 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_Estado(String curp, String estado);
 
-    @Query("""
-            select c from Cita c
-            where c.curp.curp = :curp
-              and c.fecha >= :inicioDia
-              and c.fecha < :finDia
-            order by c.fecha
-            """)
-    List<Cita> findDelDiaPorPaciente(@Param("curp") String curp,
-                                     @Param("inicioDia") Timestamp inicioDia,
-                                     @Param("finDia") Timestamp finDia);
-
     List<Cita> findByIdEstadoCita_EstadoAndFechaLessThanEqual(String estado, Timestamp limite);
-
-    long countByCurp_CurpAndIdEstadoCita_Estado(String curp, String estado);
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_EstadoIn(String curp, Collection<String> estados);
 
@@ -61,6 +48,7 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
     @Query(value = """
             SELECT id_cita AS idCita,
                    fecha,
+                   estado,
                    curp,
                    nombre_paciente AS nombrePaciente
             FROM dbo.f_citas_pendientes_atender(:cedula, :fecha)
@@ -69,13 +57,53 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
     List<CitaPendienteAtender> findPendientesAtender(@Param("cedula") String cedulaProfesional,
                                                      @Param("fecha") LocalDate fecha);
 
+    @Query(value = """
+            SELECT id_cita            AS idCita,
+                   fecha,
+                   estado,
+                   curp,
+                   nombre_paciente    AS nombrePaciente,
+                   cedula_profesional AS cedulaProfesional,
+                   nombre_doctor      AS nombreDoctor,
+                   especialidad,
+                   piso,
+                   consultorio
+            FROM dbo.f_citas_del_dia_paciente(:curp, :fecha)
+            ORDER BY fecha
+            """, nativeQuery = true)
+    List<CitaDelDia> findDelDiaPaciente(@Param("curp") String curp, @Param("fecha") LocalDate fecha);
+
     interface CitaPendienteAtender {
         Integer getIdCita();
 
         LocalDateTime getFecha();
 
+        String getEstado();
+
         String getCurp();
 
         String getNombrePaciente();
+    }
+
+    interface CitaDelDia {
+        Integer getIdCita();
+
+        LocalDateTime getFecha();
+
+        String getEstado();
+
+        String getCurp();
+
+        String getNombrePaciente();
+
+        String getCedulaProfesional();
+
+        String getNombreDoctor();
+
+        String getEspecialidad();
+
+        Integer getPiso();
+
+        Integer getConsultorio();
     }
 }

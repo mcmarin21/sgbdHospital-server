@@ -1,6 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
@@ -35,7 +36,7 @@ public class CitaController {
     }
 
     @GetMapping("/dia")
-    public List<CitaResponse> citasDelDia(@RequestParam String curp) {
+    public List<CitaDelDiaResponse> citasDelDia(@RequestParam String curp) {
         return citaService.citasDelDia(curp);
     }
 
@@ -48,5 +49,10 @@ public class CitaController {
     @ResponseStatus(HttpStatus.CREATED)
     public RecetaResponse emitirReceta(@PathVariable Integer idCita, @Valid @RequestBody RecetaRequest request) {
         return recetaService.emitir(idCita, request);
+    }
+
+    @GetMapping("/{idCita}/receta")
+    public RecetaResponse consultarReceta(@PathVariable Integer idCita, @RequestParam String cedulaProfesional) {
+        return recetaService.consultar(idCita, cedulaProfesional);
     }
 }

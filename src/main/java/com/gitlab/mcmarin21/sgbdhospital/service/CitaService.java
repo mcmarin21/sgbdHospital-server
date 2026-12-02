@@ -11,6 +11,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EstadoCitaReposi
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.LineaPagoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
@@ -159,14 +160,20 @@ public class CitaService {
     }
 
     @Transactional(readOnly = true)
-    public List<CitaResponse> citasDelDia(String curpPaciente) {
+    public List<CitaDelDiaResponse> citasDelDia(String curpPaciente) {
         String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
-        LocalDate hoy = LocalDate.now();
-        return citaRepository.findDelDiaPorPaciente(curp,
-                        Timestamp.valueOf(hoy.atStartOfDay()),
-                        Timestamp.valueOf(hoy.plusDays(1).atStartOfDay()))
-                .stream()
-                .map(c -> toResponse(c, lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(c.getId()).orElse(null)))
+        return citaRepository.findDelDiaPaciente(curp, LocalDate.now()).stream()
+                .map(c -> new CitaDelDiaResponse(
+                        c.getIdCita(),
+                        c.getFecha(),
+                        c.getEstado(),
+                        c.getCurp(),
+                        c.getNombrePaciente(),
+                        c.getCedulaProfesional(),
+                        c.getNombreDoctor(),
+                        c.getEspecialidad(),
+                        c.getPiso(),
+                        c.getConsultorio()))
                 .toList();
     }
 

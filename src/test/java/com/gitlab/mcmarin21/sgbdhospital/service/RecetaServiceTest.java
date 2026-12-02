@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -114,6 +115,26 @@ class RecetaServiceTest {
         assertThatThrownBy(() -> recetaService.emitir(1, request("99999999")))
                 .isInstanceOf(RecursoNoEncontradoException.class);
         verify(recetaRepository, never()).save(any());
+    }
+
+    @Test
+    void consultarRechazaDoctorQueNoHaAtendidoAlPaciente() {
+        when(citaRepository.tieneCitaConDoctorEnEstados(anyString(), anyString(), anyCollection())).thenReturn(false);
+
+        assertThatThrownBy(() -> recetaService.consultar(1, "99999999"))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("han atendido");
+        verify(recetaRepository, never()).findImpresionPorCita(any());
+    }
+
+    @Test
+    void consultarSinRecetaAvisa() {
+        when(citaRepository.tieneCitaConDoctorEnEstados(anyString(), anyString(), anyCollection())).thenReturn(true);
+        when(recetaRepository.findImpresionPorCita(1)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> recetaService.consultar(1, CEDULA))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasMessageContaining("no tiene receta");
     }
 
     private static RecetaRequest request(String cedula) {
