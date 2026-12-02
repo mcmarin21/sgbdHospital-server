@@ -9,9 +9,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 
 public interface DoctorRepository extends JpaRepository<Doctor, String> {
+
+    Optional<Doctor> findByIdEmpleado_Id(Integer idEmpleado);
+
+    boolean existsByIdEmpleado_Id(Integer idEmpleado);
 
     @Query(value = "SELECT dbo.f_doctor_disponible_horario(:cedula, :fecha)", nativeQuery = true)
     Boolean disponibleEn(@Param("cedula") String cedulaProfesional, @Param("fecha") LocalDateTime fecha);
