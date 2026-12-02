@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -44,6 +45,9 @@ public class CitaService {
     private static final Duration REEMBOLSO_TOTAL = Duration.ofHours(48);
     private static final Duration REEMBOLSO_PARCIAL = Duration.ofHours(24);
     private static final BigDecimal PORCENTAJE_PARCIAL = new BigDecimal("0.50");
+
+    private static final Duration ATENCION_ANTICIPADA = Duration.ofMinutes(5);
+    public static final Duration LIMITE_ASISTENCIA = Duration.ofMinutes(16);
 
     private final CitaRepository citaRepository;
     private final DoctorRepository doctorRepository;
@@ -152,6 +156,48 @@ public class CitaService {
         }
 
         return toResponse(cita, linea);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CitaResponse> citasDelDia(String curpPaciente) {
+        String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
+        LocalDate hoy = LocalDate.now();
+        return citaRepository.findDelDiaPorPaciente(curp,
+                        Timestamp.valueOf(hoy.atStartOfDay()),
+                        Timestamp.valueOf(hoy.plusDays(1).atStartOfDay()))
+                .stream()
+                .map(c -> toResponse(c, lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(c.getId()).orElse(null)))
+                .toList();
+    }
+
+    @Transactional
+    public CitaResponse iniciarAtencion(Integer idCita) {
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+        Cita cita = citaRepository.findById(idCita)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe la cita " + idCita));
+
+        String estadoActual = cita.getIdEstadoCita().getEstado();
+        if (!EstadosCita.PAGADA.equalsIgnoreCase(estadoActual)) {
+            throw new OperacionNoPermitidaException(
+                    "Solo una cita pagada puede pasar a atención; la cita está en estado '" + estadoActual + "'");
+        }
+
+        LocalDateTime inicio = cita.getFecha().toLocalDateTime();
+        if (!inicio.toLocalDate().equals(ahora.toLocalDate())) {
+            throw new OperacionNoPermitidaException("La cita no es de hoy");
+        }
+        if (ahora.isBefore(inicio.minus(ATENCION_ANTICIPADA))) {
+            throw new OperacionNoPermitidaException(
+                    "La cita puede pasar a atención como máximo 5 minutos antes de su hora");
+        }
+        if (!ahora.isBefore(inicio.plus(LIMITE_ASISTENCIA))) {
+            throw new OperacionNoPermitidaException(
+                    "Pasaron los 15 minutos de tolerancia; el paciente no acudió a la cita");
+        }
+
+        cita.setIdEstadoCita(estadoCita(EstadosCita.EN_ATENCION));
+        return toResponse(cita, lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(idCita).orElse(null));
     }
 
     private static Duration plazoPago(LocalDateTime ahora, LocalDateTime inicioCita) {

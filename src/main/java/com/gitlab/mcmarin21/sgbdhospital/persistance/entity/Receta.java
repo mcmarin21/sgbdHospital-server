@@ -27,10 +27,10 @@ public class Receta {
     @JoinColumn(name = "id_cita", nullable = false)
     private Cita idCita;
 
-    @Column(name = "peso", nullable = false, precision = 18)
+    @Column(name = "peso", nullable = false, precision = 5, scale = 2)
     private BigDecimal peso;
 
-    @Column(name = "estatura", nullable = false, precision = 18)
+    @Column(name = "estatura", nullable = false, precision = 5, scale = 2)
     private BigDecimal estatura;
 
     @Column(name = "observacion", length = 250)

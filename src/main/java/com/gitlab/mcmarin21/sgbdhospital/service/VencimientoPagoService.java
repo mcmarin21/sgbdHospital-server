@@ -22,6 +22,7 @@ public class VencimientoPagoService {
 
     private final LineaPagoRepository lineaPagoRepository;
     private final EstadoCitaRepository estadoCitaRepository;
+    private final BajaPacienteService bajaPacienteService;
 
     @Scheduled(fixedDelayString = "${hospital.pagos.revision-ms:60000}")
     @Transactional
@@ -44,5 +45,10 @@ public class VencimientoPagoService {
             linea.getIdCita().setIdEstadoCita(canceladaFaltaPago);
         }
         log.info("Citas canceladas por falta de pago: {}", vencidas.size());
+
+        vencidas.stream()
+                .map(l -> l.getIdCita().getCurp())
+                .distinct()
+                .forEach(bajaPacienteService::darDeBajaSiAcumulaCitasNoPagadas);
     }
 }

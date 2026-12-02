@@ -200,6 +200,60 @@ class CitaServiceTest {
                 .isInstanceOf(OperacionNoPermitidaException.class);
     }
 
+    // ---------- Pasar a atención ----------
+
+    @Test
+    void pasaAAtencionHasta5MinutosAntes() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(4), EstadoPago.PAGADA);
+
+        CitaResponse r = citaService.iniciarAtencion(1);
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.EN_ATENCION);
+    }
+
+    @Test
+    void pasaAAtencionDentroDeLaTolerancia() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(-10), EstadoPago.PAGADA);
+
+        assertThat(citaService.iniciarAtencion(1).estado()).isEqualTo(EstadosCita.EN_ATENCION);
+    }
+
+    @Test
+    void noPasaAAtencionMasDe5MinutosAntes() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(10), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.iniciarAtencion(1))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("5 minutos antes");
+    }
+
+    @Test
+    void noPasaAAtencionDespuesDeLaTolerancia() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(-17), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.iniciarAtencion(1))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("tolerancia");
+    }
+
+    @Test
+    void noPasaAAtencionUnaCitaDeOtroDia() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofDays(2), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.iniciarAtencion(1))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("no es de hoy");
+    }
+
+    @Test
+    void noPasaAAtencionUnaCitaSinPagar() {
+        citaGuardada(EstadosCita.PAGO_PENDIENTE, Duration.ofMinutes(2), EstadoPago.POR_PAGAR);
+
+        assertThatThrownBy(() -> citaService.iniciarAtencion(1))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("Solo una cita pagada");
+    }
+
     // ---------- Utilidades ----------
 
     private void assertRechazo(RegistroCitaRequest req, String mensaje) {
