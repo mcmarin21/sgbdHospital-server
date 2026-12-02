@@ -12,7 +12,6 @@ public record CitaResponse(
         String estado,
         PagoResponse pago
 ) {
-    /** Línea de pago de la cita; null si la cita no tiene una. */
     public record PagoResponse(
             Integer idLineaPago,
             BigDecimal importe,

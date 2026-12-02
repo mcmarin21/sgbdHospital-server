@@ -14,10 +14,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Reglas de negocio 1.2.2: si la cita no se paga en su plazo, pasa a "Cancelada por falta de pago",
- * su línea de pago a "Vencida" y se libera el horario del doctor.
- */
+
 @Slf4j
 @Service
 @RequiredArgsConstructor

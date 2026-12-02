@@ -13,10 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Flujo para agendar (Reglas de negocio 1.2.2): especialidad -> doctor -> fecha -> horario.
- * La ventana (48 h a 3 meses), el horario laboral y las vacaciones se aplican en las funciones de BD.
- */
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -27,14 +24,12 @@ public class DisponibilidadService {
     private final EspecialidadRepository especialidadRepository;
     private final DoctorRepository doctorRepository;
 
-    /** Especialidades con su costo. */
     public List<EspecialidadResponse> especialidades() {
         return especialidadRepository.findAllByOrderByNombreAsc().stream()
                 .map(e -> new EspecialidadResponse(e.getId(), e.getNombre(), e.getPrecio()))
                 .toList();
     }
 
-    /** Doctores de la especialidad con al menos un horario libre en los próximos 3 meses. */
     public List<DoctorDisponibleResponse> doctores(Integer idEspecialidad) {
         if (!especialidadRepository.existsById(idEspecialidad)) {
             throw new RecursoNoEncontradoException("No existe la especialidad " + idEspecialidad);
@@ -46,13 +41,11 @@ public class DisponibilidadService {
                 .toList();
     }
 
-    /** Fechas (próximos 3 meses) en las que el doctor tiene al menos un horario libre. */
     public List<LocalDate> fechas(String cedulaProfesional) {
         String cedula = doctorExistente(cedulaProfesional);
         return doctorRepository.findFechasDisponibles(cedula);
     }
 
-    /** Horarios libres del doctor en una fecha. */
     public List<HorarioDisponibleResponse> horarios(String cedulaProfesional, LocalDate fecha) {
         String cedula = doctorExistente(cedulaProfesional);
         return doctorRepository.findHorariosDisponibles(cedula, fecha, fecha).stream()

@@ -1,8 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.service;
 
-/**
- * Valores de dbo.estado_linea_pago (linea_pago.estado guarda el código de una letra).
- */
+
 public enum EstadoPago {
     POR_PAGAR('P', "Por pagar"),
     PAGADA('G', "Pagada"),

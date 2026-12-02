@@ -11,7 +11,6 @@ import java.util.List;
 
 public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
-    // La disponibilidad del doctor se valida con DoctorRepository.disponibleEn (función en BD).
 
     @Query("""
             select count(c) > 0 from Cita c
@@ -21,7 +20,6 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
             """)
     boolean pacienteOcupado(@Param("curp") String curp, @Param("fecha") Timestamp fecha);
 
-    /** ¿El paciente ya tiene una cita en alguno de esos estados con el doctor? */
     @Query("""
             select count(c) > 0 from Cita c
             where c.curp.curp = :curp

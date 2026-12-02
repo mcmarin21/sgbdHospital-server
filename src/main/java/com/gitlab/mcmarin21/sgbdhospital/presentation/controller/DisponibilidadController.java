@@ -12,9 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Flujo para agendar: especialidad -> doctor -> fecha -> horario.
- */
 @RestController
 @RequestMapping(path = "/v1", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
@@ -37,7 +34,6 @@ public class DisponibilidadController {
         return disponibilidadService.fechas(cedulaProfesional);
     }
 
-    /** {@code fecha} en formato yyyy-MM-dd. */
     @GetMapping("/doctor/{cedulaProfesional}/horario")
     public List<HorarioDisponibleResponse> horarios(
             @PathVariable String cedulaProfesional,

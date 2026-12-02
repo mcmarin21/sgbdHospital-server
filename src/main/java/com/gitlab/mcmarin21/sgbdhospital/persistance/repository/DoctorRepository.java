@@ -10,12 +10,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Las consultas de disponibilidad delegan en las funciones de Funciones.sql (sgbdHospital-bd).
- */
+
 public interface DoctorRepository extends JpaRepository<Doctor, String> {
 
-    /** 1 si el doctor tiene libre el espacio de 1 hora que empieza exactamente en {@code fecha}. */
     @Query(value = "SELECT dbo.f_doctor_disponible_horario(:cedula, :fecha)", nativeQuery = true)
     Boolean disponibleEn(@Param("cedula") String cedulaProfesional, @Param("fecha") LocalDateTime fecha);
 

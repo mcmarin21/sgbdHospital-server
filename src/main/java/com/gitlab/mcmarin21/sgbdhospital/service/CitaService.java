@@ -33,17 +33,14 @@ import java.util.Locale;
 @RequiredArgsConstructor
 public class CitaService {
 
-    // Anticipación para agendar: mínimo 48 h, máximo 3 meses.
     private static final Duration ANTICIPACION_MINIMA = Duration.ofHours(48);
     private static final int MESES_MAXIMOS = 3;
     private static final int MAYORIA_DE_EDAD = 18;
 
-    // Plazo para pagar: 1 h si la cita es dentro de 72 h o menos, 8 h en otro caso.
     private static final Duration ANTICIPACION_PAGO_CORTO = Duration.ofHours(72);
     private static final Duration PLAZO_PAGO_CORTO = Duration.ofHours(1);
     private static final Duration PLAZO_PAGO_NORMAL = Duration.ofHours(8);
 
-    // Política de cancelación de citas pagadas.
     private static final Duration REEMBOLSO_TOTAL = Duration.ofHours(48);
     private static final Duration REEMBOLSO_PARCIAL = Duration.ofHours(24);
     private static final BigDecimal PORCENTAJE_PARCIAL = new BigDecimal("0.50");
@@ -61,7 +58,6 @@ public class CitaService {
         LocalDateTime inicio = req.fecha().truncatedTo(ChronoUnit.MINUTES);
         LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
-        // Validaciones de fecha con mensaje específico (la función en BD las vuelve a aplicar).
         if (inicio.getMinute() != 0) {
             throw new OperacionNoPermitidaException("Las citas son en horas cerradas (ej. 8:00, 9:00)");
         }
@@ -87,7 +83,6 @@ public class CitaService {
                     "Ya eres mayor de edad: actualiza tus datos de contacto antes de agendar citas");
         }
 
-        // Horario laboral, vacaciones, anticipación y citas no canceladas: dbo.f_doctor_disponible_horario.
         if (!Boolean.TRUE.equals(doctorRepository.disponibleEn(cedula, inicio))) {
             throw new OperacionNoPermitidaException("El doctor no tiene disponible ese horario");
         }
@@ -117,14 +112,7 @@ public class CitaService {
         return toResponse(cita, linea);
     }
 
-    /**
-     * Cancelación por parte del paciente:
-     * - Pago pendiente: cita "Cancelada sin pago" y línea "Cancelada".
-     * - Pagada: cita "Cancelada por paciente" y reembolso según anticipación
-     *   (>= 48 h: total, >= 24 h: 50 %, < 24 h: sin reembolso).
-     * En ambos casos el horario del doctor queda libre porque las funciones de disponibilidad
-     * ignoran las citas en estado "Cancelada ...".
-     */
+
     @Transactional
     public CitaResponse cancelar(Integer idCita, CancelacionCitaRequest req) {
         String curp = req.curp().trim().toUpperCase(Locale.ROOT);
@@ -171,7 +159,6 @@ public class CitaService {
         return anticipacion.compareTo(ANTICIPACION_PAGO_CORTO) <= 0 ? PLAZO_PAGO_CORTO : PLAZO_PAGO_NORMAL;
     }
 
-    /** null = no hay reembolso (menos de 24 h: 0 %). */
     private static BigDecimal montoReembolso(BigDecimal importe, Duration anticipacion) {
         if (anticipacion.compareTo(REEMBOLSO_TOTAL) >= 0) {
             return importe;
@@ -182,10 +169,6 @@ public class CitaService {
         return null;
     }
 
-    /**
-     * Registrado como menor (tiene tutor) y ya cumplió 18: debe actualizar sus medios de contacto
-     * (y se borra el tutor) antes de poder agendar.
-     */
     private static boolean tieneActualizacionPendiente(Paciente paciente) {
         boolean tieneTutor = paciente.getTutor() != null && !paciente.getTutor().isBlank();
         return tieneTutor

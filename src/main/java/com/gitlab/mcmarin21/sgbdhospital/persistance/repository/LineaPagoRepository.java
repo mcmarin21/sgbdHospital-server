@@ -11,10 +11,8 @@ import java.util.Optional;
 
 public interface LineaPagoRepository extends JpaRepository<LineaPago, Integer> {
 
-    /** Línea de pago más reciente de la cita. */
     Optional<LineaPago> findFirstByIdCita_IdOrderByIdDesc(Integer idCita);
 
-    /** Líneas en {@code estadoLinea} cuyo plazo ya pasó y cuya cita sigue en {@code estadoCita}. */
     @Query("""
             select l from LineaPago l
             join fetch l.idCita c
