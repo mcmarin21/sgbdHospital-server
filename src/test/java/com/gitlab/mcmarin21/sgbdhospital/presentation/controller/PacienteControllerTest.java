@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -60,8 +59,8 @@ class PacienteControllerTest {
 
     @BeforeEach
     void datosCatalogo() {
+        // id autogenerado (IDENTITY): no se asigna a mano.
         TipoSangre ts = new TipoSangre();
-        ts.setId(1);
         ts.setTipo("O+");
         tipoSangreRepository.save(ts);
     }
@@ -109,10 +108,18 @@ class PacienteControllerTest {
     }
 
     @Test
+    void rechazaContrasenaSinDosNumeros() throws Exception {
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("secreta123", "secretas1")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.contrasena").exists());
+    }
+
+    @Test
     void loginCorrecto() throws Exception {
         registrar();
-        mvc.perform(get("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"JUAN@correo.com\",\"contrasena\":\"secreta123\"}"))
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"abcd010101hdfxxx01\",\"contrasena\":\"secreta123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
                 .andExpect(jsonPath("$.nombre").value("Juan"));
@@ -121,15 +128,15 @@ class PacienteControllerTest {
     @Test
     void loginContrasenaIncorrecta() throws Exception {
         registrar();
-        mvc.perform(get("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"juan@correo.com\",\"contrasena\":\"otra\"}"))
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"otra\"}"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void loginUsuarioInexistente() throws Exception {
-        mvc.perform(get("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"nadie@correo.com\",\"contrasena\":\"x\"}"))
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"ZZZZ010101HDFXXX01\",\"contrasena\":\"x\"}"))
                 .andExpect(status().isUnauthorized());
     }
 }

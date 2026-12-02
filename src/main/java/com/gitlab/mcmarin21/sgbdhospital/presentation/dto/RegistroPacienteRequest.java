@@ -10,7 +10,9 @@ public record RegistroPacienteRequest(
         @NotBlank @Size(max = 50) String nombre,
         @NotBlank @Size(max = 50) String apePat,
         @NotBlank @Size(max = 50) String apeMat,
-        @NotBlank @Size(min = 8, max = 20) String contrasena,
+        @NotBlank @Size(min = 8, max = 20)
+        @Pattern(regexp = "(?:\\D*\\d){2}.*", message = "debe tener al menos 2 caracteres numéricos")
+        String contrasena,
         @NotBlank @Email @Size(max = 100) String correo,
         @NotBlank @Pattern(regexp = "\\+?\\d{7,14}", message = "debe ser un número telefónico válido") String telefono,
         @NotNull @Past LocalDate fNac,

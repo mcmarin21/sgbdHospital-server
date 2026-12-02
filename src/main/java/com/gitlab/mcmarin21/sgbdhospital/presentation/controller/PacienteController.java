@@ -11,20 +11,20 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping(path = "/v1/paciente", consumes = MediaType.APPLICATION_JSON_VALUE,
-        produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = "/v1/paciente", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiredArgsConstructor
 public class PacienteController {
 
     private final PacienteService pacienteService;
 
-    @PostMapping("")
+    @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public PacienteResponse registrar(@Valid @RequestBody RegistroPacienteRequest request) {
         return pacienteService.registrar(request);
     }
 
-    @GetMapping("/")
+    // POST y no GET: el navegador (fetch) no permite mandar body en un GET.
+    @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public PacienteResponse login(@Valid @RequestBody LoginPacienteRequest request) {
         return pacienteService.login(request);
     }

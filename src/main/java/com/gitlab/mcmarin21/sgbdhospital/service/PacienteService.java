@@ -67,7 +67,7 @@ public class PacienteService {
 
     @Transactional(readOnly = true)
     public PacienteResponse login(LoginPacienteRequest req) {
-        Paciente paciente = pacienteRepository.findByCorreoIgnoreCase(req.correo().trim())
+        Paciente paciente = pacienteRepository.findById(req.curp().trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(CredencialesInvalidasException::new);
 
         if (paciente.getFBaja() != null || !coincide(req.contrasena(), paciente.getIdUsuario().getContrasena())) {
