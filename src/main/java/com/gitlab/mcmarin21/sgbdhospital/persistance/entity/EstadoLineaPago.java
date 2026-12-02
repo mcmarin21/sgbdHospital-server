@@ -8,9 +8,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -18,19 +15,13 @@ import java.util.Set;
 @Entity
 @Table(name = "estado_linea_pago", schema = "dbo")
 public class EstadoLineaPago {
+    // Código fijo de una letra (P, G, R, C, V): no es autoincremental.
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_estado", nullable = false)
+    @Column(name = "id_estado", nullable = false, length = 1)
     private Character id;
 
     @Size(max = 15)
     @NotNull
     @Column(name = "estado", nullable = false, length = 15)
     private String estado;
-
-    @OneToMany
-    @JoinColumn(name = "id_receta")
-    private Set<Tratamiento> tratamientos = new LinkedHashSet<>();
-
-
 }

@@ -30,10 +30,4 @@ public class EstadoCita {
 
     @OneToMany(mappedBy = "idEstadoCita")
     private Set<Cita> citas = new LinkedHashSet<>();
-
-    @OneToMany
-    @JoinColumn(name = "id_cita")
-    private Set<LineaPago> lineaPagos = new LinkedHashSet<>();
-
-
 }
