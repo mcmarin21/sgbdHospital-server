@@ -47,6 +47,7 @@ public class PacienteService {
         usuario.setApePat(req.apePat().trim());
         usuario.setApeMat(req.apeMat().trim());
         usuario.setContrasena(req.contrasena());
+        usuario.setTipoUsuario(TipoUsuario.PACIENTE);
         usuario = usuarioRepository.save(usuario);
 
         Direccion direccion = direccionRepository.save(PacienteMapper.toDireccion(req.direccion()));
