@@ -1,0 +1,248 @@
+package com.gitlab.mcmarin21.sgbdhospital.service;
+
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.*;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
+import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Reglas de negocio 1.1.2 / 1.2.2 (agendar y cancelar citas). La disponibilidad del doctor
+ * (función de SQL Server) se simula; aquí se prueba la lógica del servicio.
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class CitaServiceTest {
+
+    private static final String CEDULA = "10452231";
+    private static final String CURP = "GOLM900515MDFNPR05";
+
+    @Mock CitaRepository citaRepository;
+    @Mock DoctorRepository doctorRepository;
+    @Mock PacienteRepository pacienteRepository;
+    @Mock EstadoCitaRepository estadoCitaRepository;
+    @Mock LineaPagoRepository lineaPagoRepository;
+    @InjectMocks CitaService citaService;
+
+    private Doctor doctor;
+    private Paciente paciente;
+
+    @BeforeEach
+    void datos() {
+        Especialidad especialidad = new Especialidad();
+        especialidad.setPrecio(new BigDecimal("200.00"));
+        doctor = new Doctor();
+        doctor.setCedulaProfesional(CEDULA);
+        doctor.setIdEspecialidad(especialidad);
+
+        paciente = new Paciente();
+        paciente.setCurp(CURP);
+        paciente.setFNac(LocalDate.of(1990, 5, 15));
+
+        when(doctorRepository.findById(CEDULA)).thenReturn(Optional.of(doctor));
+        when(pacienteRepository.findById(CURP)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.disponibleEn(eq(CEDULA), any())).thenReturn(true);
+        when(estadoCitaRepository.findByEstadoIgnoreCase(anyString()))
+                .thenAnswer(inv -> Optional.of(estado(inv.getArgument(0))));
+        when(citaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(lineaPagoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    // ---------- Agendar ----------
+
+    @Test
+    void agendaConMasDe72HorasDa8HorasParaPagar() {
+        CitaResponse r = citaService.registrar(request(horaCerrada(Duration.ofDays(5))));
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.PAGO_PENDIENTE);
+        assertThat(r.pago().estado()).isEqualTo("Por pagar");
+        assertThat(r.pago().importe()).isEqualByComparingTo("200");
+        assertThat(Duration.between(r.pago().fExpedicion(), r.pago().fVencimiento())).isEqualTo(Duration.ofHours(8));
+    }
+
+    @Test
+    void agendaEntre48y72HorasDa1HoraParaPagar() {
+        CitaResponse r = citaService.registrar(request(horaCerrada(Duration.ofHours(60))));
+
+        assertThat(Duration.between(r.pago().fExpedicion(), r.pago().fVencimiento())).isEqualTo(Duration.ofHours(1));
+    }
+
+    @Test
+    void rechazaMenosDe48Horas() {
+        assertRechazo(request(horaCerrada(Duration.ofHours(30))), "48 horas");
+    }
+
+    @Test
+    void rechazaMasDe3Meses() {
+        LocalDateTime fecha = LocalDateTime.now().plusMonths(3).plusDays(2).truncatedTo(ChronoUnit.HOURS);
+        assertRechazo(request(fecha), "3 meses");
+    }
+
+    @Test
+    void rechazaHoraNoCerrada() {
+        assertRechazo(request(horaCerrada(Duration.ofDays(5)).withMinute(30)), "horas cerradas");
+    }
+
+    @Test
+    void rechazaMayorDeEdadConTutorSinActualizar() {
+        paciente.setTutor("María López");
+        assertRechazo(request(horaCerrada(Duration.ofDays(5))), "actualiza tus datos");
+    }
+
+    @Test
+    void permiteMenorDeEdadConTutor() {
+        paciente.setFNac(LocalDate.now().minusYears(10));
+        paciente.setTutor("María López");
+        assertThat(citaService.registrar(request(horaCerrada(Duration.ofDays(5))))).isNotNull();
+    }
+
+    @Test
+    void rechazaHorarioNoDisponible() {
+        when(doctorRepository.disponibleEn(eq(CEDULA), any())).thenReturn(false);
+        assertRechazo(request(horaCerrada(Duration.ofDays(5))), "no tiene disponible");
+    }
+
+    @Test
+    void rechazaCitaPendienteConElMismoDoctor() {
+        when(citaRepository.tieneCitaConDoctorEnEstados(CURP, CEDULA, EstadosCita.PENDIENTES)).thenReturn(true);
+        assertRechazo(request(horaCerrada(Duration.ofDays(5))), "pendiente con este doctor");
+    }
+
+    @Test
+    void rechazaOtraCitaDelPacienteALaMismaHora() {
+        when(citaRepository.pacienteOcupado(eq(CURP), any())).thenReturn(true);
+        assertRechazo(request(horaCerrada(Duration.ofDays(5))), "ese día y horario");
+    }
+
+    // ---------- Cancelar ----------
+
+    @Test
+    void cancelarPendienteDePagoCancelaCitaYLinea() {
+        LineaPago linea = citaGuardada(EstadosCita.PAGO_PENDIENTE, Duration.ofDays(5), EstadoPago.POR_PAGAR);
+
+        CitaResponse r = citaService.cancelar(1, new CancelacionCitaRequest(CURP));
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.CANCELADA_SIN_PAGO);
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.CANCELADA.codigo());
+        assertThat(linea.getMontoReembolsado()).isNull();
+    }
+
+    @Test
+    void cancelarPagadaCon48HorasOMasReembolsaTodo() {
+        LineaPago linea = citaGuardada(EstadosCita.PAGADA, Duration.ofHours(49), EstadoPago.PAGADA);
+
+        CitaResponse r = citaService.cancelar(1, new CancelacionCitaRequest(CURP));
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.CANCELADA_POR_PACIENTE);
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.REEMBOLSADA.codigo());
+        assertThat(linea.getMontoReembolsado()).isEqualByComparingTo("200");
+        assertThat(linea.getFReembolso()).isNotNull();
+    }
+
+    @Test
+    void cancelarPagadaEntre24y48HorasReembolsaLaMitad() {
+        LineaPago linea = citaGuardada(EstadosCita.PAGADA, Duration.ofHours(30), EstadoPago.PAGADA);
+
+        citaService.cancelar(1, new CancelacionCitaRequest(CURP));
+
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.REEMBOLSADA.codigo());
+        assertThat(linea.getMontoReembolsado()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void cancelarPagadaConMenosDe24HorasNoReembolsa() {
+        LineaPago linea = citaGuardada(EstadosCita.PAGADA, Duration.ofHours(10), EstadoPago.PAGADA);
+
+        CitaResponse r = citaService.cancelar(1, new CancelacionCitaRequest(CURP));
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.CANCELADA_POR_PACIENTE);
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.PAGADA.codigo());
+        assertThat(linea.getMontoReembolsado()).isNull();
+    }
+
+    @Test
+    void noCancelaCitaDeOtroPaciente() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofDays(5), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.cancelar(1, new CancelacionCitaRequest("XXXX900515MDFNPR05")))
+                .hasMessageContaining("No existe la cita");
+    }
+
+    @Test
+    void noCancelaCitaYaAtendida() {
+        citaGuardada(EstadosCita.ATENDIDA, Duration.ofDays(5), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.cancelar(1, new CancelacionCitaRequest(CURP)))
+                .isInstanceOf(OperacionNoPermitidaException.class);
+    }
+
+    // ---------- Utilidades ----------
+
+    private void assertRechazo(RegistroCitaRequest req, String mensaje) {
+        assertThatThrownBy(() -> citaService.registrar(req))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining(mensaje);
+        verify(citaRepository, never()).save(any());
+    }
+
+    private static RegistroCitaRequest request(LocalDateTime fecha) {
+        return new RegistroCitaRequest(CEDULA, CURP, fecha);
+    }
+
+    /** Ahora + anticipación, redondeado a la siguiente hora cerrada. */
+    private static LocalDateTime horaCerrada(Duration anticipacion) {
+        return LocalDateTime.now().plus(anticipacion).truncatedTo(ChronoUnit.HOURS).plusHours(1);
+    }
+
+    private static EstadoCita estado(String nombre) {
+        EstadoCita e = new EstadoCita();
+        e.setEstado(nombre);
+        return e;
+    }
+
+    private LineaPago citaGuardada(String estadoCita, Duration anticipacion, EstadoPago estadoPago) {
+        Cita cita = new Cita();
+        cita.setId(1);
+        cita.setCedulaProfesional(doctor);
+        cita.setCurp(paciente);
+        cita.setFecha(Timestamp.valueOf(LocalDateTime.now().plus(anticipacion)));
+        cita.setFAgendada(Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
+        cita.setIdEstadoCita(estado(estadoCita));
+
+        LineaPago linea = new LineaPago();
+        linea.setId(1);
+        linea.setIdCita(cita);
+        linea.setImporte(new BigDecimal("200.00"));
+        linea.setEstado(estadoPago.codigo());
+        linea.setFExpedicion(Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
+        linea.setFVencimiento(Timestamp.valueOf(LocalDateTime.now().minusDays(1).plusHours(8)));
+
+        when(citaRepository.findById(1)).thenReturn(Optional.of(cita));
+        when(lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(1)).thenReturn(Optional.of(linea));
+        return linea;
+    }
+}
