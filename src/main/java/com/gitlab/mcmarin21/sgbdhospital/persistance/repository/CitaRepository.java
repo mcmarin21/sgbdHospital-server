@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.persistance.repository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Cita;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.query.Procedure;
 import org.springframework.data.repository.query.Param;
 
 import java.sql.Timestamp;
@@ -39,7 +40,8 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_Estado(String curp, String estado);
 
-    List<Cita> findByIdEstadoCita_EstadoAndFechaLessThanEqual(String estado, Timestamp limite);
+    @Procedure(procedureName = "dbo.sp_marcar_inasistencias", outputParameterName = "marcadas")
+    Integer marcarInasistencias();
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_EstadoIn(String curp, Collection<String> estados);
 
