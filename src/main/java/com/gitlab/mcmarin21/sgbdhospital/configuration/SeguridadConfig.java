@@ -64,6 +64,10 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/v1/cita/dia").hasRole(RECEPCIONISTA)
                         .requestMatchers(HttpMethod.POST, "/v1/cita/*/atencion").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/cita/*/receta", "/v1/doctor/agenda").hasRole(DOCTOR)
+                        // Historial médico y bitácoras (RF 1.2.9 a 1.2.11)
+                        .requestMatchers("/v1/paciente/*/historial-medico").hasRole(DOCTOR)
+                        .requestMatchers(HttpMethod.GET, "/v1/bitacora/estatus-cita").hasRole(ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.GET, "/v1/bitacora/historial-cita").hasAnyRole(DOCTOR, ADMINISTRADOR)
                         // Pacientes
                         .requestMatchers(HttpMethod.GET, "/v1/paciente/*").hasAnyRole(PACIENTE, RECEPCIONISTA, ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/v1/paciente/*/cita").hasAnyRole(PACIENTE, RECEPCIONISTA)

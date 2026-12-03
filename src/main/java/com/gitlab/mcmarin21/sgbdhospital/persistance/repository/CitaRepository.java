@@ -79,6 +79,9 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     boolean existsByCurp_CurpAndIdEstadoCita_EstadoIn(String curp, Collection<String> estados);
 
+    boolean existsByCedulaProfesional_CedulaProfesionalAndCurp_CurpAndIdEstadoCita_Estado(
+            String cedulaProfesional, String curp, String estado);
+
     @Query(value = """
             SELECT id_cita AS idCita,
                    fecha,

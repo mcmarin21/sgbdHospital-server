@@ -152,13 +152,14 @@ public class CitaService {
         LineaPago linea = lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(idCita).orElse(null);
         String estadoActual = cita.getIdEstadoCita().getEstado();
 
+        EstadoCita nuevoEstado;
         if (EstadosCita.PAGO_PENDIENTE.equalsIgnoreCase(estadoActual)) {
-            cita.setIdEstadoCita(estadoCita(EstadosCita.CANCELADA_SIN_PAGO));
+            nuevoEstado = estadoCita(EstadosCita.CANCELADA_SIN_PAGO);
             if (linea != null) {
                 linea.setEstado(EstadoPago.CANCELADA.codigo());
             }
         } else if (EstadosCita.PAGADA.equalsIgnoreCase(estadoActual)) {
-            cita.setIdEstadoCita(estadoCita(EstadosCita.CANCELADA_POR_PACIENTE));
+            nuevoEstado = estadoCita(EstadosCita.CANCELADA_POR_PACIENTE);
             if (linea != null) {
                 BigDecimal reembolso = montoReembolso(linea.getImporte(), Duration.between(ahora, inicio));
                 if (reembolso != null) {
@@ -171,6 +172,9 @@ public class CitaService {
             throw new OperacionNoPermitidaException(
                     "No se puede cancelar una cita en estado '" + estadoActual + "'");
         }
+        // La línea se escribe antes que la cita: el trigger de bitácora lee el reembolso ya aplicado
+        lineaPagoRepository.flush();
+        cita.setIdEstadoCita(nuevoEstado);
 
         notificacionService.citaCancelada(cita, linea);
         return toResponse(cita, linea);
