@@ -3,6 +3,8 @@ package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
@@ -33,6 +35,11 @@ public class CitaController {
     @PostMapping(path = "/{idCita}/cancelacion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public CitaResponse cancelar(@PathVariable Integer idCita, @Valid @RequestBody CancelacionCitaRequest request) {
         return citaService.cancelar(idCita, request);
+    }
+
+    @PostMapping(path = "/{idCita}/pago", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ComprobanteCitaResponse pagar(@PathVariable Integer idCita, @Valid @RequestBody PagoCitaRequest request) {
+        return citaService.pagar(idCita, request);
     }
 
     @GetMapping("/dia")

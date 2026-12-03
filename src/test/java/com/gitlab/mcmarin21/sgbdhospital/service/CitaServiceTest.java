@@ -4,8 +4,11 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.*;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
+import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -200,6 +203,84 @@ class CitaServiceTest {
                 .isInstanceOf(OperacionNoPermitidaException.class);
     }
 
+    // ---------- Pagar ----------
+
+    @Test
+    void pagarDentroDelPlazoMarcaCitaYLineaComoPagadas() {
+        LineaPago linea = citaPorPagar(Duration.ofMinutes(30));
+
+        ComprobanteCitaResponse r = citaService.pagar(1, new PagoCitaRequest(CURP));
+
+        assertThat(r.estado()).isEqualTo(EstadosCita.PAGADA);
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.PAGADA.codigo());
+        assertThat(linea.getFPago()).isNotNull();
+        assertThat(r.fPago()).isEqualTo(linea.getFPago().toLocalDateTime());
+    }
+
+    @Test
+    void comprobanteTraeLosDatosDeLaCitaYLaPolitica() {
+        LineaPago linea = citaPorPagar(Duration.ofMinutes(30));
+        LocalDateTime inicio = linea.getIdCita().getFecha().toLocalDateTime();
+
+        ComprobanteCitaResponse r = citaService.pagar(1, new PagoCitaRequest(CURP.toLowerCase()));
+
+        assertThat(r.folio()).isEqualTo(1);
+        assertThat(r.paciente()).isEqualTo("María Fernanda González López");
+        assertThat(r.doctor()).isEqualTo("Alejandro Ruiz Medina");
+        assertThat(r.especialidad()).isEqualTo("Medicina general");
+        assertThat(r.piso()).isEqualTo(1);
+        assertThat(r.consultorio()).isEqualTo(3);
+        assertThat(r.fecha()).isEqualTo(inicio.toLocalDate());
+        assertThat(r.horaFin()).isEqualTo(r.horaInicio().plusHours(1));
+        assertThat(r.importe()).isEqualByComparingTo("200");
+        assertThat(r.politicaCancelacion()).isEqualTo(CitaService.POLITICA_CANCELACION);
+    }
+
+    @Test
+    void noPagaConElPlazoVencido() {
+        LineaPago linea = citaPorPagar(Duration.ofMinutes(-1));
+
+        assertThatThrownBy(() -> citaService.pagar(1, new PagoCitaRequest(CURP)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("Venció el plazo");
+        assertThat(linea.getEstado()).isEqualTo(EstadoPago.POR_PAGAR.codigo());
+    }
+
+    @Test
+    void noPagaDosVeces() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofDays(5), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.pagar(1, new PagoCitaRequest(CURP)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("ya está pagada");
+    }
+
+    @Test
+    void noPagaUnaCitaCancelada() {
+        citaGuardada(EstadosCita.CANCELADA_SIN_PAGO, Duration.ofDays(5), EstadoPago.CANCELADA);
+
+        assertThatThrownBy(() -> citaService.pagar(1, new PagoCitaRequest(CURP)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("Cancelada sin pago");
+    }
+
+    @Test
+    void noPagaUnaLineaQueNoEstaPorPagar() {
+        citaGuardada(EstadosCita.PAGO_PENDIENTE, Duration.ofDays(5), EstadoPago.VENCIDA);
+
+        assertThatThrownBy(() -> citaService.pagar(1, new PagoCitaRequest(CURP)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("no tiene una línea de pago por pagar");
+    }
+
+    @Test
+    void noPagaCitaDeOtroPaciente() {
+        citaPorPagar(Duration.ofMinutes(30));
+
+        assertThatThrownBy(() -> citaService.pagar(1, new PagoCitaRequest("XXXX900515MDFNPR05")))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
     // ---------- Pasar a atención ----------
 
     @Test
@@ -276,6 +357,32 @@ class CitaServiceTest {
         EstadoCita e = new EstadoCita();
         e.setEstado(nombre);
         return e;
+    }
+
+    /** Cita en Pago pendiente a 5 días, con datos completos para el comprobante. */
+    private LineaPago citaPorPagar(Duration venceEn) {
+        Empleado empleado = new Empleado();
+        empleado.setIdUsuario(usuario("Alejandro", "Ruiz", "Medina"));
+        Consultorio consultorio = new Consultorio();
+        consultorio.setPiso(1);
+        consultorio.setNumero(3);
+        doctor.setIdEmpleado(empleado);
+        doctor.setIdConsultorio(consultorio);
+        doctor.getIdEspecialidad().setNombre("Medicina general");
+        paciente.setIdUsuario(usuario("María Fernanda", "González", "López"));
+
+        LineaPago linea = citaGuardada(EstadosCita.PAGO_PENDIENTE, Duration.ofDays(5), EstadoPago.POR_PAGAR);
+        linea.getIdCita().setFecha(Timestamp.valueOf(horaCerrada(Duration.ofDays(5))));
+        linea.setFVencimiento(Timestamp.valueOf(LocalDateTime.now().plus(venceEn)));
+        return linea;
+    }
+
+    private static Usuario usuario(String nombre, String apePat, String apeMat) {
+        Usuario u = new Usuario();
+        u.setNombre(nombre);
+        u.setApePat(apePat);
+        u.setApeMat(apeMat);
+        return u;
     }
 
     private LineaPago citaGuardada(String estadoCita, Duration anticipacion, EstadoPago estadoPago) {

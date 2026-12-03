@@ -1,10 +1,12 @@
 package com.gitlab.mcmarin21.sgbdhospital.service;
 
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Cita;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Consultorio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Doctor;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.EstadoCita;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.LineaPago;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.CitaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.DoctorRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EstadoCitaRepository;
@@ -13,6 +15,8 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteReposito
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
@@ -49,6 +53,16 @@ public class CitaService {
 
     private static final Duration ATENCION_ANTICIPADA = Duration.ofMinutes(5);
     public static final Duration LIMITE_ASISTENCIA = Duration.ofMinutes(16);
+
+    private static final Duration DURACION_CITA = Duration.ofHours(1);
+
+    /** Se imprime en el comprobante de pago; debe coincidir con montoReembolso(). */
+    public static final List<String> POLITICA_CANCELACION = List.of(
+            "Cancelación con 48 horas o más de anticipación: devolución del 100% del pago",
+            "Cancelación desde 24 horas y hasta menos de 48 horas de anticipación: devolución del 50% del pago",
+            "Cancelación con menos de 24 horas de anticipación: sin devolución",
+            "Cita cancelada por el doctor: devolución del 100% del pago",
+            "Si no se presenta dentro de los 15 minutos de tolerancia, la cita se marca como 'No acudió' y no hay devolución");
 
     private final CitaRepository citaRepository;
     private final DoctorRepository doctorRepository;
@@ -159,6 +173,45 @@ public class CitaService {
         return toResponse(cita, linea);
     }
 
+    /**
+     * RF 1.2.2: el paciente registra que pagó. Solo una cita en "Pago pendiente" con su línea
+     * de pago "Por pagar" y dentro del plazo; la cita y la línea pasan a pagada.
+     */
+    @Transactional
+    public ComprobanteCitaResponse pagar(Integer idCita, PagoCitaRequest req) {
+        String curp = req.curp().trim().toUpperCase(Locale.ROOT);
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+        Cita cita = citaRepository.findById(idCita)
+                .filter(c -> c.getCurp().getCurp().equalsIgnoreCase(curp))
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No existe la cita " + idCita + " para el paciente con CURP " + curp));
+
+        String estadoActual = cita.getIdEstadoCita().getEstado();
+        if (EstadosCita.PAGADA.equalsIgnoreCase(estadoActual)) {
+            throw new OperacionNoPermitidaException("La cita " + idCita + " ya está pagada");
+        }
+        if (!EstadosCita.PAGO_PENDIENTE.equalsIgnoreCase(estadoActual)) {
+            throw new OperacionNoPermitidaException(
+                    "Solo se puede pagar una cita con pago pendiente; la cita está en estado '" + estadoActual + "'");
+        }
+
+        LineaPago linea = lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(idCita)
+                .filter(l -> l.getEstado() == EstadoPago.POR_PAGAR.codigo())
+                .orElseThrow(() -> new OperacionNoPermitidaException(
+                        "La cita " + idCita + " no tiene una línea de pago por pagar"));
+        if (!ahora.isBefore(linea.getFVencimiento().toLocalDateTime())) {
+            throw new OperacionNoPermitidaException(
+                    "Venció el plazo para pagar la cita (" + linea.getFVencimiento().toLocalDateTime() + ")");
+        }
+
+        linea.setEstado(EstadoPago.PAGADA.codigo());
+        linea.setFPago(Timestamp.valueOf(ahora));
+        cita.setIdEstadoCita(estadoCita(EstadosCita.PAGADA));
+
+        return toComprobante(cita, linea);
+    }
+
     @Transactional(readOnly = true)
     public List<CitaDelDiaResponse> citasDelDia(String curpPaciente) {
         String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
@@ -254,6 +307,35 @@ public class CitaService {
                 cita.getIdEstadoCita().getEstado(),
                 pago
         );
+    }
+
+    private static ComprobanteCitaResponse toComprobante(Cita cita, LineaPago linea) {
+        Doctor doctor = cita.getCedulaProfesional();
+        Consultorio consultorio = doctor.getIdConsultorio();
+        LocalDateTime inicio = cita.getFecha().toLocalDateTime();
+
+        return new ComprobanteCitaResponse(
+                cita.getId(),
+                linea.getId(),
+                cita.getIdEstadoCita().getEstado(),
+                cita.getCurp().getCurp(),
+                nombreCompleto(cita.getCurp().getIdUsuario()),
+                nombreCompleto(doctor.getIdEmpleado().getIdUsuario()),
+                doctor.getCedulaProfesional(),
+                doctor.getIdEspecialidad().getNombre(),
+                inicio.toLocalDate(),
+                inicio.toLocalTime(),
+                inicio.plus(DURACION_CITA).toLocalTime(),
+                consultorio == null ? null : consultorio.getPiso(),
+                consultorio == null ? null : consultorio.getNumero(),
+                linea.getImporte(),
+                toLocal(linea.getFPago()),
+                POLITICA_CANCELACION
+        );
+    }
+
+    private static String nombreCompleto(Usuario u) {
+        return String.join(" ", u.getNombre(), u.getApePat(), u.getApeMat());
     }
 
     private static LocalDateTime toLocal(Timestamp t) {
