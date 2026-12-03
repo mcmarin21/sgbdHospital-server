@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public record RegistroPacienteRequest(
         @NotBlank @Pattern(regexp = "[A-Za-z0-9]{18}", message = "debe tener 18 caracteres alfanuméricos") String curp,
@@ -18,6 +19,8 @@ public record RegistroPacienteRequest(
         @NotNull @Past LocalDate fNac,
         @Size(max = 150) String tutor,
         @NotBlank @Size(max = 3) String tipoSangre,
-        @NotNull @Valid DireccionRequest direccion
+        @NotNull @Valid DireccionRequest direccion,
+        List<@NotNull Integer> alergias,
+        List<@NotNull Integer> enfermedadesCronicas
 ) {
 }

@@ -9,6 +9,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
+import com.gitlab.mcmarin21.sgbdhospital.service.notificacion.NotificacionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +50,7 @@ class CitaServiceTest {
     @Mock PacienteRepository pacienteRepository;
     @Mock EstadoCitaRepository estadoCitaRepository;
     @Mock LineaPagoRepository lineaPagoRepository;
+    @Mock NotificacionService notificacionService;
     @InjectMocks CitaService citaService;
 
     private Doctor doctor;
@@ -85,6 +87,7 @@ class CitaServiceTest {
         assertThat(r.pago().estado()).isEqualTo("Por pagar");
         assertThat(r.pago().importe()).isEqualByComparingTo("200");
         assertThat(Duration.between(r.pago().fExpedicion(), r.pago().fVencimiento())).isEqualTo(Duration.ofHours(8));
+        verify(notificacionService).citaAgendada(any(), any());
     }
 
     @Test
@@ -152,6 +155,7 @@ class CitaServiceTest {
         assertThat(r.estado()).isEqualTo(EstadosCita.CANCELADA_SIN_PAGO);
         assertThat(linea.getEstado()).isEqualTo(EstadoPago.CANCELADA.codigo());
         assertThat(linea.getMontoReembolsado()).isNull();
+        verify(notificacionService).citaCancelada(any(), any());
     }
 
     @Test
@@ -215,6 +219,7 @@ class CitaServiceTest {
         assertThat(linea.getEstado()).isEqualTo(EstadoPago.PAGADA.codigo());
         assertThat(linea.getFPago()).isNotNull();
         assertThat(r.fPago()).isEqualTo(linea.getFPago().toLocalDateTime());
+        verify(notificacionService).citaPagada(paciente.getCorreo(), r);
     }
 
     @Test
@@ -244,6 +249,7 @@ class CitaServiceTest {
                 .isInstanceOf(OperacionNoPermitidaException.class)
                 .hasMessageContaining("Venció el plazo");
         assertThat(linea.getEstado()).isEqualTo(EstadoPago.POR_PAGAR.codigo());
+        verify(notificacionService, never()).citaPagada(any(), any());
     }
 
     @Test

@@ -1,6 +1,9 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.MotivoBaja;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoSangre;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.MotivoBajaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoSangreRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,8 +15,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +64,7 @@ class PacienteControllerTest {
     @Autowired MockMvc mvc;
     @Autowired TipoSangreRepository tipoSangreRepository;
     @Autowired PacienteRepository pacienteRepository;
+    @Autowired MotivoBajaRepository motivoBajaRepository;
 
     @BeforeEach
     void datosCatalogo() {
@@ -64,6 +72,11 @@ class PacienteControllerTest {
         TipoSangre ts = new TipoSangre();
         ts.setTipo("O+");
         tipoSangreRepository.save(ts);
+        for (String motivo : List.of("Baja voluntaria", "Fallecimiento")) {
+            MotivoBaja m = new MotivoBaja();
+            m.setMotivo(motivo);
+            motivoBajaRepository.save(m);
+        }
     }
 
     private void registrar() throws Exception {
@@ -139,5 +152,115 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"ZZZZ010101HDFXXX01\",\"contrasena\":\"x\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Consultar, actualizar y darse de baja ----------
+
+    @Test
+    void consultaSusDatos() throws Exception {
+        registrar();
+        mvc.perform(get("/v1/paciente/abcd010101hdfxxx01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
+                .andExpect(jsonPath("$.alergias").isArray())
+                .andExpect(jsonPath("$.actualizacionPendiente").value(false))
+                .andExpect(jsonPath("$", not(hasKey("contrasena"))));
+    }
+
+    @Test
+    void consultarPacienteInexistente() throws Exception {
+        mvc.perform(get("/v1/paciente/ZZZZ010101HDFXXX01"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void actualizaSoloLoQueSeManda() throws Exception {
+        registrar();
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"telefono\":\"5599998888\",\"direccion\":{\"codigoP\":\"01000\",\"calle\":\"Reforma\","
+                                + "\"numExt\":\"10\",\"localidad\":\"Centro\",\"municipio\":\"Cuauhtémoc\",\"entidadFed\":\"CDMX\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefono").value("5599998888"))
+                .andExpect(jsonPath("$.correo").value("juan@correo.com"))
+                .andExpect(jsonPath("$.direccion.calle").value("Reforma"));
+    }
+
+    @Test
+    void rechazaCorreoDeOtroPaciente() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("ABCD010101HDFXXX01", "EFGH020202HDFXXX02")
+                                .replace("Juan@Correo.com", "otro@correo.com")))
+                .andExpect(status().isCreated());
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"OTRO@correo.com\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void mayorDeEdadConTutorDejaDeTenerloAlActualizarCorreoYTelefono() throws Exception {
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("\"contrasena\"", "\"tutor\": \"María Pérez\", \"contrasena\"")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.actualizacionPendiente").value(true));
+
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"juan.propio@correo.com\"}"))
+                .andExpect(jsonPath("$.actualizacionPendiente").value(true));
+
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"juan.propio@correo.com\",\"telefono\":\"5511110000\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tutor").doesNotExist())
+                .andExpect(jsonPath("$.actualizacionPendiente").value(false));
+    }
+
+    @Test
+    void rechazaAlergiaInexistente() throws Exception {
+        registrar();
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"alergias\":[999]}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("999")));
+    }
+
+    @Test
+    void bajaVoluntariaYReRegistro() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contrasena\":\"otra\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contrasena\":\"secreta123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.motivoBaja").value("Baja voluntaria"))
+                .andExpect(jsonPath("$.fBaja").exists());
+
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"secreta123\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // RF 1.2.1: quien se dio de baja él mismo sí puede volver a registrarse
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("secreta123", "nueva4567")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fBaja").doesNotExist());
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"nueva4567\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void dadoDeBajaPorAdministracionNoPuedeVolverARegistrarse() throws Exception {
+        registrar();
+        Paciente p = pacienteRepository.findById("ABCD010101HDFXXX01").orElseThrow();
+        p.setFBaja(java.time.LocalDate.now());
+        p.setIdMotivoBaja(motivoBajaRepository.findByMotivoIgnoreCase("Fallecimiento").orElseThrow());
+        pacienteRepository.save(p);
+
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("administración")));
     }
 }

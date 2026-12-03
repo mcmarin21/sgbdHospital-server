@@ -20,6 +20,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
+import com.gitlab.mcmarin21.sgbdhospital.service.notificacion.NotificacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,6 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Period;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +41,6 @@ public class CitaService {
 
     private static final Duration ANTICIPACION_MINIMA = Duration.ofHours(48);
     private static final int MESES_MAXIMOS = 3;
-    private static final int MAYORIA_DE_EDAD = 18;
 
     private static final Duration ANTICIPACION_PAGO_CORTO = Duration.ofHours(72);
     private static final Duration PLAZO_PAGO_CORTO = Duration.ofHours(1);
@@ -69,6 +68,7 @@ public class CitaService {
     private final PacienteRepository pacienteRepository;
     private final EstadoCitaRepository estadoCitaRepository;
     private final LineaPagoRepository lineaPagoRepository;
+    private final NotificacionService notificacionService;
 
     @Transactional
     public CitaResponse registrar(RegistroCitaRequest req) {
@@ -97,7 +97,7 @@ public class CitaService {
         if (paciente.getFBaja() != null) {
             throw new RecursoNoEncontradoException("El paciente con CURP " + curp + " está dado de baja");
         }
-        if (tieneActualizacionPendiente(paciente)) {
+        if (ReglasPaciente.tieneActualizacionPendiente(paciente)) {
             throw new OperacionNoPermitidaException(
                     "Ya eres mayor de edad: actualiza tus datos de contacto antes de agendar citas");
         }
@@ -128,6 +128,7 @@ public class CitaService {
         linea.setFVencimiento(Timestamp.valueOf(ahora.plus(plazoPago(ahora, inicio))));
         linea = lineaPagoRepository.save(linea);
 
+        notificacionService.citaAgendada(cita, linea);
         return toResponse(cita, linea);
     }
 
@@ -170,6 +171,7 @@ public class CitaService {
                     "No se puede cancelar una cita en estado '" + estadoActual + "'");
         }
 
+        notificacionService.citaCancelada(cita, linea);
         return toResponse(cita, linea);
     }
 
@@ -209,7 +211,9 @@ public class CitaService {
         linea.setFPago(Timestamp.valueOf(ahora));
         cita.setIdEstadoCita(estadoCita(EstadosCita.PAGADA));
 
-        return toComprobante(cita, linea);
+        ComprobanteCitaResponse comprobante = toComprobante(cita, linea);
+        notificacionService.citaPagada(cita.getCurp().getCorreo(), comprobante);
+        return comprobante;
     }
 
     @Transactional(readOnly = true)
@@ -273,12 +277,6 @@ public class CitaService {
             return importe.multiply(PORCENTAJE_PARCIAL).setScale(2, RoundingMode.HALF_UP);
         }
         return null;
-    }
-
-    private static boolean tieneActualizacionPendiente(Paciente paciente) {
-        boolean tieneTutor = paciente.getTutor() != null && !paciente.getTutor().isBlank();
-        return tieneTutor
-                && Period.between(paciente.getFNac(), LocalDate.now()).getYears() >= MAYORIA_DE_EDAD;
     }
 
     private EstadoCita estadoCita(String nombre) {

@@ -3,9 +3,9 @@ package com.gitlab.mcmarin21.sgbdhospital.persistance.repository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Cita;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.query.Procedure;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,8 +40,40 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_Estado(String curp, String estado);
 
-    @Procedure(procedureName = "dbo.sp_marcar_inasistencias", outputParameterName = "marcadas")
-    Integer marcarInasistencias();
+    /** Ejecuta dbo.sp_marcar_inasistencias; devuelve las citas que quedaron como "No acudió". */
+    @Query(value = "EXEC dbo.sp_marcar_inasistencias", nativeQuery = true)
+    List<CitaAfectada> marcarInasistencias();
+
+    /**
+     * Citas del paciente desde dbo.f_citas_paciente. Los filtros siempre llevan valor
+     * (fechas extremas y estado vacío = sin filtro) para no mandar NULL sin tipo a SQL Server.
+     */
+    @Query(value = """
+            SELECT id_cita            AS idCita,
+                   fecha,
+                   f_agendada         AS fAgendada,
+                   estado,
+                   cedula_profesional AS cedulaProfesional,
+                   nombre_doctor      AS nombreDoctor,
+                   especialidad,
+                   piso,
+                   consultorio,
+                   id_linea_pago      AS idLineaPago,
+                   importe,
+                   estado_pago        AS estadoPago,
+                   f_vencimiento      AS fVencimiento,
+                   f_pago             AS fPago,
+                   monto_reembolsado  AS montoReembolsado
+            FROM dbo.f_citas_paciente(:curp)
+            WHERE fecha >= :desde
+              AND fecha <  :hasta
+              AND (:estado = '' OR estado = :estado)
+            ORDER BY fecha DESC
+            """, nativeQuery = true)
+    List<CitaPaciente> findDelPaciente(@Param("curp") String curp,
+                                       @Param("desde") LocalDateTime desde,
+                                       @Param("hasta") LocalDateTime hasta,
+                                       @Param("estado") String estado);
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_EstadoIn(String curp, Collection<String> estados);
 
@@ -74,6 +106,53 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
             ORDER BY fecha
             """, nativeQuery = true)
     List<CitaDelDia> findDelDiaPaciente(@Param("curp") String curp, @Param("fecha") LocalDate fecha);
+
+    /** Cita que un procedimiento cambió de estado, con lo necesario para avisar al paciente. */
+    interface CitaAfectada {
+        Integer getIdCita();
+
+        LocalDateTime getFecha();
+
+        String getCurp();
+
+        String getCorreo();
+
+        String getNombrePaciente();
+
+        String getEspecialidad();
+    }
+
+    interface CitaPaciente {
+        Integer getIdCita();
+
+        LocalDateTime getFecha();
+
+        LocalDateTime getFAgendada();
+
+        String getEstado();
+
+        String getCedulaProfesional();
+
+        String getNombreDoctor();
+
+        String getEspecialidad();
+
+        Integer getPiso();
+
+        Integer getConsultorio();
+
+        Integer getIdLineaPago();
+
+        BigDecimal getImporte();
+
+        String getEstadoPago();
+
+        LocalDateTime getFVencimiento();
+
+        LocalDateTime getFPago();
+
+        BigDecimal getMontoReembolsado();
+    }
 
     interface CitaPendienteAtender {
         Integer getIdCita();
