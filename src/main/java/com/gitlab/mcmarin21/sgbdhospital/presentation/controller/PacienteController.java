@@ -6,7 +6,10 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SesionResponse;
+import com.gitlab.mcmarin21.sgbdhospital.service.AutenticacionService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteService;
+import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,6 +26,7 @@ import java.util.List;
 public class PacienteController {
 
     private final PacienteService pacienteService;
+    private final AutenticacionService autenticacionService;
 
     @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -32,30 +36,36 @@ public class PacienteController {
 
     // POST y no GET: el navegador (fetch) no permite mandar body en un GET.
     @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse login(@Valid @RequestBody LoginPacienteRequest request) {
-        return pacienteService.login(request);
+    public SesionResponse login(@Valid @RequestBody LoginPacienteRequest request) {
+        return autenticacionService.loginPaciente(request);
     }
 
     @GetMapping("/{curp}")
-    public PacienteResponse consultar(@PathVariable String curp) {
+    public PacienteResponse consultar(Sesion sesion, @PathVariable String curp) {
+        sesion.exigirMismoPaciente(curp);
         return pacienteService.consultar(curp);
     }
 
     @PatchMapping(path = "/{curp}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse actualizar(@PathVariable String curp, @Valid @RequestBody ActualizacionPacienteRequest request) {
+    public PacienteResponse actualizar(Sesion sesion, @PathVariable String curp,
+                                       @Valid @RequestBody ActualizacionPacienteRequest request) {
+        sesion.exigirMismoPaciente(curp);
         return pacienteService.actualizar(curp, request);
     }
 
     @GetMapping("/{curp}/cita")
-    public List<CitaPacienteResponse> citas(@PathVariable String curp,
+    public List<CitaPacienteResponse> citas(Sesion sesion, @PathVariable String curp,
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
                                             @RequestParam(required = false) String estado) {
+        sesion.exigirMismoPaciente(curp);
         return pacienteService.citas(curp, desde, hasta, estado);
     }
 
     @PostMapping(path = "/{curp}/baja", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse darDeBaja(@PathVariable String curp, @Valid @RequestBody BajaPacienteRequest request) {
+    public PacienteResponse darDeBaja(Sesion sesion, @PathVariable String curp,
+                                      @Valid @RequestBody BajaPacienteRequest request) {
+        sesion.exigirMismoPaciente(curp);
         return pacienteService.darDeBaja(curp, request);
     }
 }

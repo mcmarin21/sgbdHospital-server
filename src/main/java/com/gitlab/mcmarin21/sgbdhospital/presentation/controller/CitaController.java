@@ -10,6 +10,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.CitaService;
 import com.gitlab.mcmarin21.sgbdhospital.service.RecetaService;
+import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,17 +29,22 @@ public class CitaController {
 
     @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public CitaResponse registrar(@Valid @RequestBody RegistroCitaRequest request) {
+    public CitaResponse registrar(Sesion sesion, @Valid @RequestBody RegistroCitaRequest request) {
+        sesion.exigirMismoPaciente(request.curp());
         return citaService.registrar(request);
     }
 
     @PostMapping(path = "/{idCita}/cancelacion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public CitaResponse cancelar(@PathVariable Integer idCita, @Valid @RequestBody CancelacionCitaRequest request) {
+    public CitaResponse cancelar(Sesion sesion, @PathVariable Integer idCita,
+                                 @Valid @RequestBody CancelacionCitaRequest request) {
+        sesion.exigirMismoPaciente(request.curp());
         return citaService.cancelar(idCita, request);
     }
 
     @PostMapping(path = "/{idCita}/pago", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ComprobanteCitaResponse pagar(@PathVariable Integer idCita, @Valid @RequestBody PagoCitaRequest request) {
+    public ComprobanteCitaResponse pagar(Sesion sesion, @PathVariable Integer idCita,
+                                         @Valid @RequestBody PagoCitaRequest request) {
+        sesion.exigirMismoPaciente(request.curp());
         return citaService.pagar(idCita, request);
     }
 
@@ -54,12 +60,14 @@ public class CitaController {
 
     @PostMapping(path = "/{idCita}/receta", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public RecetaResponse emitirReceta(@PathVariable Integer idCita, @Valid @RequestBody RecetaRequest request) {
+    public RecetaResponse emitirReceta(Sesion sesion, @PathVariable Integer idCita,
+                                       @Valid @RequestBody RecetaRequest request) {
+        sesion.exigirMismoDoctor(request.cedulaProfesional());
         return recetaService.emitir(idCita, request);
     }
 
     @GetMapping("/{idCita}/receta")
-    public RecetaResponse consultarReceta(@PathVariable Integer idCita, @RequestParam String cedulaProfesional) {
-        return recetaService.consultar(idCita, cedulaProfesional);
+    public RecetaResponse consultarReceta(Sesion sesion, @PathVariable Integer idCita) {
+        return recetaService.consultar(idCita, sesion.cedulaProfesional());
     }
 }

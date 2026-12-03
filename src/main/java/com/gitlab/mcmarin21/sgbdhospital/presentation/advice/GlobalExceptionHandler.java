@@ -1,6 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.advice;
 
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ErrorResponse;
+import com.gitlab.mcmarin21.sgbdhospital.service.exception.AccesoDenegadoException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.CredencialesInvalidasException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoDuplicadoException;
@@ -56,6 +57,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RecursoNoEncontradoException.class)
     public ResponseEntity<ErrorResponse> noEncontrado(RecursoNoEncontradoException ex) {
         return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponse> accesoDenegado(AccesoDenegadoException ex) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), Map.of());
     }
 
     @ExceptionHandler(CredencialesInvalidasException.class)

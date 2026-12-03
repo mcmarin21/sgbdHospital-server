@@ -14,6 +14,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.LineaPagoReposit
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPendienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
@@ -231,6 +232,23 @@ public class CitaService {
                         c.getEspecialidad(),
                         c.getPiso(),
                         c.getConsultorio()))
+                .toList();
+    }
+
+    /** Citas del doctor en ese día que todavía debe atender: pagadas o en atención. */
+    @Transactional(readOnly = true)
+    public List<CitaPendienteResponse> agendaDoctor(String cedulaProfesional, LocalDate fecha) {
+        Timestamp desde = Timestamp.valueOf(fecha.atStartOfDay());
+        Timestamp hasta = Timestamp.valueOf(fecha.plusDays(1).atStartOfDay().minusNanos(1000));
+        return citaRepository.findByCedulaProfesional_CedulaProfesionalAndFechaBetweenOrderByFechaAsc(
+                        cedulaProfesional, desde, hasta).stream()
+                .filter(c -> List.of(EstadosCita.PAGADA, EstadosCita.EN_ATENCION).contains(c.getIdEstadoCita().getEstado()))
+                .map(c -> {
+                    Usuario u = c.getCurp().getIdUsuario();
+                    return new CitaPendienteResponse(c.getId(), c.getFecha().toLocalDateTime(),
+                            c.getIdEstadoCita().getEstado(), c.getCurp().getCurp(),
+                            String.join(" ", u.getNombre(), u.getApePat(), u.getApeMat()));
+                })
                 .toList();
     }
 

@@ -14,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import com.jayway.jsonpath.JsonPath;
 
 import java.util.List;
 
@@ -84,6 +85,19 @@ class PacienteControllerTest {
                 .andExpect(status().isCreated());
     }
 
+    /** Inicia sesión y regresa el valor para el encabezado Authorization. */
+    private String sesion(String curp, String contrasena) throws Exception {
+        String json = mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"" + curp + "\",\"contrasena\":\"" + contrasena + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(json, "$.token");
+    }
+
+    private String sesion() throws Exception {
+        return sesion("ABCD010101HDFXXX01", "secreta123");
+    }
+
     @Test
     void registraPaciente() throws Exception {
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
@@ -135,8 +149,12 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"abcd010101hdfxxx01\",\"contrasena\":\"secreta123\"}"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isString())
+                .andExpect(jsonPath("$.tipoToken").value("Bearer"))
+                .andExpect(jsonPath("$.perfil").value("PACIENTE"))
                 .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
-                .andExpect(jsonPath("$.nombre").value("Juan"));
+                .andExpect(jsonPath("$.nombre").value("Juan Pérez López"))
+                .andExpect(jsonPath("$.paciente.nombre").value("Juan"));
     }
 
     @Test
@@ -159,7 +177,7 @@ class PacienteControllerTest {
     @Test
     void consultaSusDatos() throws Exception {
         registrar();
-        mvc.perform(get("/v1/paciente/abcd010101hdfxxx01"))
+        mvc.perform(get("/v1/paciente/abcd010101hdfxxx01").header("Authorization", sesion()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
                 .andExpect(jsonPath("$.alergias").isArray())
@@ -168,15 +186,26 @@ class PacienteControllerTest {
     }
 
     @Test
-    void consultarPacienteInexistente() throws Exception {
-        mvc.perform(get("/v1/paciente/ZZZZ010101HDFXXX01"))
-                .andExpect(status().isUnprocessableContent());
+    void sinSesionNoPuedeConsultar() throws Exception {
+        registrar();
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", "Bearer no.es.token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void pacienteNoPuedeVerDatosDeOtro() throws Exception {
+        registrar();
+        mvc.perform(get("/v1/paciente/ZZZZ010101HDFXXX01").header("Authorization", sesion()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void actualizaSoloLoQueSeManda() throws Exception {
         registrar();
-        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+        String token = sesion();
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"telefono\":\"5599998888\",\"direccion\":{\"codigoP\":\"01000\",\"calle\":\"Reforma\","
                                 + "\"numExt\":\"10\",\"localidad\":\"Centro\",\"municipio\":\"Cuauhtémoc\",\"entidadFed\":\"CDMX\"}}"))
                 .andExpect(status().isOk())
@@ -188,11 +217,12 @@ class PacienteControllerTest {
     @Test
     void rechazaCorreoDeOtroPaciente() throws Exception {
         registrar();
+        String token = sesion();
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTRO.replace("ABCD010101HDFXXX01", "EFGH020202HDFXXX02")
                                 .replace("Juan@Correo.com", "otro@correo.com")))
                 .andExpect(status().isCreated());
-        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correo\":\"OTRO@correo.com\"}"))
                 .andExpect(status().isConflict());
     }
@@ -203,12 +233,13 @@ class PacienteControllerTest {
                         .content(REGISTRO.replace("\"contrasena\"", "\"tutor\": \"María Pérez\", \"contrasena\"")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.actualizacionPendiente").value(true));
+        String token = sesion();
 
-        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correo\":\"juan.propio@correo.com\"}"))
                 .andExpect(jsonPath("$.actualizacionPendiente").value(true));
 
-        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correo\":\"juan.propio@correo.com\",\"telefono\":\"5511110000\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tutor").doesNotExist())
@@ -218,7 +249,8 @@ class PacienteControllerTest {
     @Test
     void rechazaAlergiaInexistente() throws Exception {
         registrar();
-        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").contentType(MediaType.APPLICATION_JSON)
+        String token = sesion();
+        mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"alergias\":[999]}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("999")));
@@ -227,11 +259,12 @@ class PacienteControllerTest {
     @Test
     void bajaVoluntariaYReRegistro() throws Exception {
         registrar();
-        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").contentType(MediaType.APPLICATION_JSON)
+        String token = sesion();
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contrasena\":\"otra\"}"))
                 .andExpect(status().isUnauthorized());
 
-        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contrasena\":\"secreta123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.motivoBaja").value("Baja voluntaria"))
