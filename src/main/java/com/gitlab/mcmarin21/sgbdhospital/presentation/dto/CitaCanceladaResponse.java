@@ -1,5 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.dto;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.CitaRepository;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -12,4 +14,8 @@ public record CitaCanceladaResponse(
         String especialidad,
         BigDecimal montoReembolsado
 ) {
+    public static CitaCanceladaResponse de(CitaRepository.CitaCanceladaDoctor c) {
+        return new CitaCanceladaResponse(c.getIdCita(), c.getFecha(), c.getCurp(), c.getNombrePaciente(),
+                c.getEspecialidad(), c.getMontoReembolsado());
+    }
 }

@@ -16,6 +16,18 @@ public interface DoctorRepository extends JpaRepository<Doctor, String> {
 
     Optional<Doctor> findByIdEmpleado_Id(Integer idEmpleado);
 
+    /** ¿Otro doctor activo del mismo turno ya usa ese consultorio? */
+    @Query(value = """
+            SELECT CAST(CASE WHEN EXISTS (
+                SELECT 1 FROM dbo.doctor d
+                INNER JOIN dbo.empleado e ON e.id_empleado = d.id_empleado AND e.activo = 1
+                WHERE d.id_consultorio = :idConsultorio
+                  AND dbo.f_turno_empleado(e.id_empleado) = :turno
+                  AND e.id_empleado <> :excluir) THEN 1 ELSE 0 END AS BIT)
+            """, nativeQuery = true)
+    Boolean consultorioOcupado(@Param("idConsultorio") Integer idConsultorio, @Param("turno") String turno,
+                               @Param("excluir") Integer idEmpleadoExcluido);
+
     boolean existsByIdEmpleado_Id(Integer idEmpleado);
 
     @Query(value = "SELECT dbo.f_doctor_disponible_horario(:cedula, :fecha)", nativeQuery = true)

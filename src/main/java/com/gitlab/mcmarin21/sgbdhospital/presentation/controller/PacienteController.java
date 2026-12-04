@@ -5,9 +5,11 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResumenResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SesionResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.AutenticacionService;
+import com.gitlab.mcmarin21.sgbdhospital.service.PacienteAdminService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteService;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
 import jakarta.validation.Valid;
@@ -25,8 +27,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PacienteController {
 
+    private final PacienteAdminService pacienteAdminService;
     private final PacienteService pacienteService;
     private final AutenticacionService autenticacionService;
+
+    /** RF 1.2.8.2: la recepción y la administración buscan pacientes por CURP o nombre. */
+    @GetMapping
+    public List<PacienteResumenResponse> buscar(@RequestParam(defaultValue = "") String busqueda) {
+        return pacienteAdminService.buscar(busqueda);
+    }
 
     @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)

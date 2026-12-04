@@ -220,7 +220,7 @@ public class CitaService {
     }
 
     /**
-     * RF 1.1.8.1: emergencia del doctor aprobada por la recepción. Se cancelan como "Cancelada Doctor"
+     * RF 1.1.8.1: emergencia del doctor aprobada por la recepción (ver SolicitudService). Se cancelan como "Cancelada Doctor"
      * sus citas de hoy en "Pago pendiente" o "Pagada", con reembolso, y se avisa a cada paciente.
      */
     @Transactional
@@ -231,10 +231,7 @@ public class CitaService {
         }
         List<CitaRepository.CitaCanceladaDoctor> canceladas = citaRepository.cancelarCitasDelDiaPorDoctor(cedula);
         canceladas.forEach(notificacionService::canceladaPorDoctor);
-        return canceladas.stream()
-                .map(c -> new CitaCanceladaResponse(c.getIdCita(), c.getFecha(), c.getCurp(),
-                        c.getNombrePaciente(), c.getEspecialidad(), c.getMontoReembolsado()))
-                .toList();
+        return canceladas.stream().map(CitaCanceladaResponse::de).toList();
     }
 
     /**

@@ -35,6 +35,21 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     List<Cita> findByCurp_CurpOrderByFechaDesc(String curp);
 
+    /** ¿El doctor tiene citas pendientes (estados dados) entre esas fechas? */
+    @Query("""
+            select count(c) > 0 from Cita c
+            where c.cedulaProfesional.cedulaProfesional = :cedula
+              and c.fecha >= :desde and c.fecha < :hasta
+              and c.idEstadoCita.estado in :estados
+            """)
+    boolean doctorTieneCitasEntre(@Param("cedula") String cedulaProfesional,
+                                  @Param("desde") Timestamp desde,
+                                  @Param("hasta") Timestamp hasta,
+                                  @Param("estados") Collection<String> estados);
+
+    boolean existsByCedulaProfesional_CedulaProfesionalAndIdEstadoCita_EstadoIn(String cedulaProfesional,
+                                                                                Collection<String> estados);
+
     List<Cita> findByCedulaProfesional_CedulaProfesionalAndFechaBetweenOrderByFechaAsc(
             String cedulaProfesional, Timestamp desde, Timestamp hasta);
 

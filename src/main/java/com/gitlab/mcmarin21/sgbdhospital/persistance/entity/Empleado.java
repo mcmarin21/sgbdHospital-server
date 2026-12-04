@@ -37,6 +37,9 @@ public class Empleado {
     @Column(name = "curp_empl", nullable = false, length = 18)
     private String curpEmpl;
 
+    @Column(name = "f_nac", nullable = false)
+    private LocalDate fNac;
+
     @Column(name = "activo", nullable = false)
     private Boolean activo;
 
