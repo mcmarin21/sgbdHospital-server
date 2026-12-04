@@ -110,6 +110,23 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
             """, nativeQuery = true)
     List<CitaDelDia> findDelDiaPaciente(@Param("curp") String curp, @Param("fecha") LocalDate fecha);
 
+    /**
+     * Ejecuta dbo.sp_cancelar_citas_doctor para una sola cita (la recepción cancela en
+     * representación del doctor). Devuelve la cita cancelada, o nada si ya no se podía cancelar.
+     */
+    @Query(value = "EXEC dbo.sp_cancelar_citas_doctor @cedula = :cedula, @id_cita = :idCita", nativeQuery = true)
+    List<CitaCanceladaDoctor> cancelarCitaPorDoctor(@Param("cedula") String cedulaProfesional,
+                                                    @Param("idCita") Integer idCita);
+
+    /** Emergencia del doctor: dbo.sp_cancelar_citas_doctor sin cita cancela sus citas pendientes de hoy. */
+    @Query(value = "EXEC dbo.sp_cancelar_citas_doctor @cedula = :cedula", nativeQuery = true)
+    List<CitaCanceladaDoctor> cancelarCitasDelDiaPorDoctor(@Param("cedula") String cedulaProfesional);
+
+    /** Cita que quedó como "Cancelada Doctor"; montoReembolsado es null si no estaba pagada. */
+    interface CitaCanceladaDoctor extends CitaAfectada {
+        BigDecimal getMontoReembolsado();
+    }
+
     /** Cita que un procedimiento cambió de estado, con lo necesario para avisar al paciente. */
     interface CitaAfectada {
         Integer getIdCita();

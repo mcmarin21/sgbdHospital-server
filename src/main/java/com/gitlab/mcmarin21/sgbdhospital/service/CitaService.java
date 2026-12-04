@@ -13,6 +13,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EstadoCitaReposi
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.LineaPagoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaCanceladaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPendienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
@@ -22,6 +23,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
 import com.gitlab.mcmarin21.sgbdhospital.service.notificacion.NotificacionService;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +72,7 @@ public class CitaService {
     private final EstadoCitaRepository estadoCitaRepository;
     private final LineaPagoRepository lineaPagoRepository;
     private final NotificacionService notificacionService;
+    private final EntityManager entityManager;
 
     @Transactional
     public CitaResponse registrar(RegistroCitaRequest req) {
@@ -178,6 +181,60 @@ public class CitaService {
 
         notificacionService.citaCancelada(cita, linea);
         return toResponse(cita, linea);
+    }
+
+    /**
+     * RF 1.2.2: la recepción cancela en representación del doctor. La cita debe seguir en
+     * "Pago pendiente" o "Pagada" y no haber iniciado; dbo.sp_cancelar_citas_doctor la deja en
+     * "Cancelada Doctor" y reembolsa el 100 % si estaba pagada.
+     */
+    @Transactional
+    public CitaResponse cancelarPorDoctor(Integer idCita, String curpPaciente) {
+        String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
+        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+
+        Cita cita = citaRepository.findById(idCita)
+                .filter(c -> c.getCurp().getCurp().equalsIgnoreCase(curp))
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "No existe la cita " + idCita + " para el paciente con CURP " + curp));
+
+        String estadoActual = cita.getIdEstadoCita().getEstado();
+        if (!EstadosCita.PAGO_PENDIENTE.equalsIgnoreCase(estadoActual)
+                && !EstadosCita.PAGADA.equalsIgnoreCase(estadoActual)) {
+            throw new OperacionNoPermitidaException(
+                    "No se puede cancelar una cita en estado '" + estadoActual + "'");
+        }
+        if (!cita.getFecha().toLocalDateTime().isAfter(ahora)) {
+            throw new OperacionNoPermitidaException("La cita ya inició o ya pasó; no se puede cancelar");
+        }
+
+        List<CitaRepository.CitaCanceladaDoctor> canceladas = citaRepository.cancelarCitaPorDoctor(
+                cita.getCedulaProfesional().getCedulaProfesional(), idCita);
+        if (canceladas.isEmpty()) {
+            throw new OperacionNoPermitidaException("La cita " + idCita + " ya no se puede cancelar");
+        }
+        // El procedimiento cambió la cita en la BD; se vuelve a leer para responder con su estado real
+        entityManager.refresh(cita);
+        canceladas.forEach(notificacionService::canceladaPorDoctor);
+        return toResponse(cita, lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(idCita).orElse(null));
+    }
+
+    /**
+     * RF 1.1.8.1: emergencia del doctor aprobada por la recepción. Se cancelan como "Cancelada Doctor"
+     * sus citas de hoy en "Pago pendiente" o "Pagada", con reembolso, y se avisa a cada paciente.
+     */
+    @Transactional
+    public List<CitaCanceladaResponse> emergenciaDoctor(String cedulaProfesional) {
+        String cedula = cedulaProfesional.trim();
+        if (doctorRepository.findById(cedula).isEmpty()) {
+            throw new RecursoNoEncontradoException("No existe el doctor con cédula " + cedula);
+        }
+        List<CitaRepository.CitaCanceladaDoctor> canceladas = citaRepository.cancelarCitasDelDiaPorDoctor(cedula);
+        canceladas.forEach(notificacionService::canceladaPorDoctor);
+        return canceladas.stream()
+                .map(c -> new CitaCanceladaResponse(c.getIdCita(), c.getFecha(), c.getCurp(),
+                        c.getNombrePaciente(), c.getEspecialidad(), c.getMontoReembolsado()))
+                .toList();
     }
 
     /**

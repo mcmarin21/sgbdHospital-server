@@ -108,6 +108,19 @@ public class NotificacionService {
                         + sancion + "\n");
     }
 
+    /** RF 1.2.2 y 1.1.8.1: la recepción canceló en representación del doctor (o por su emergencia). */
+    public void canceladaPorDoctor(CitaRepository.CitaCanceladaDoctor c) {
+        String reembolso = c.getMontoReembolsado() == null
+                ? "La cita no estaba pagada, así que no hay cobro."
+                : "Se te devolverá el 100 % de tu pago: $" + dinero(c.getMontoReembolsado()) + ".";
+        enviar(c.getCorreo(),
+                "Cita " + c.getIdCita() + " cancelada por el doctor",
+                "Hola " + c.getNombrePaciente() + ",\n\n"
+                        + "Tu cita de " + c.getEspecialidad() + " del " + fecha(c.getFecha())
+                        + " fue cancelada por el doctor.\n" + reembolso + "\n"
+                        + "Puedes agendar una nueva cita cuando lo necesites.\n");
+    }
+
     /** RF 1.2.2: a los 16 minutos sin pasar a atención la cita queda como "No acudió". */
     public void noAcudio(CitaRepository.CitaAfectada c) {
         enviar(c.getCorreo(),

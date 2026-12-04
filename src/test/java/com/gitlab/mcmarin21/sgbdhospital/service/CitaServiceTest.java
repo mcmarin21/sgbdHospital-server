@@ -10,6 +10,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
 import com.gitlab.mcmarin21.sgbdhospital.service.notificacion.NotificacionService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,11 +26,13 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -51,6 +54,7 @@ class CitaServiceTest {
     @Mock EstadoCitaRepository estadoCitaRepository;
     @Mock LineaPagoRepository lineaPagoRepository;
     @Mock NotificacionService notificacionService;
+    @Mock EntityManager entityManager;
     @InjectMocks CitaService citaService;
 
     private Doctor doctor;
@@ -205,6 +209,65 @@ class CitaServiceTest {
 
         assertThatThrownBy(() -> citaService.cancelar(1, new CancelacionCitaRequest(CURP)))
                 .isInstanceOf(OperacionNoPermitidaException.class);
+    }
+
+    // ---------- Cancelada Doctor y emergencias ----------
+
+    @Test
+    void cancelarPorDoctorLlamaAlProcedimientoYAvisa() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofHours(10), EstadoPago.PAGADA);
+        CitaRepository.CitaCanceladaDoctor cancelada = mock(CitaRepository.CitaCanceladaDoctor.class);
+        when(citaRepository.cancelarCitaPorDoctor(CEDULA, 1)).thenReturn(List.of(cancelada));
+
+        citaService.cancelarPorDoctor(1, CURP);
+
+        verify(citaRepository).cancelarCitaPorDoctor(CEDULA, 1);
+        verify(entityManager).refresh(any(Cita.class));
+        verify(notificacionService).canceladaPorDoctor(cancelada);
+    }
+
+    @Test
+    void cancelarPorDoctorRechazaCitaAtendida() {
+        citaGuardada(EstadosCita.ATENDIDA, Duration.ofDays(5), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.cancelarPorDoctor(1, CURP))
+                .isInstanceOf(OperacionNoPermitidaException.class);
+        verify(citaRepository, never()).cancelarCitaPorDoctor(anyString(), anyInt());
+    }
+
+    @Test
+    void cancelarPorDoctorRechazaCitaYaIniciada() {
+        citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(-5), EstadoPago.PAGADA);
+
+        assertThatThrownBy(() -> citaService.cancelarPorDoctor(1, CURP))
+                .isInstanceOf(OperacionNoPermitidaException.class);
+        verify(citaRepository, never()).cancelarCitaPorDoctor(anyString(), anyInt());
+    }
+
+    @Test
+    void emergenciaAvisaACadaPaciente() {
+        CitaRepository.CitaCanceladaDoctor a = mock(CitaRepository.CitaCanceladaDoctor.class);
+        CitaRepository.CitaCanceladaDoctor b = mock(CitaRepository.CitaCanceladaDoctor.class);
+        when(citaRepository.cancelarCitasDelDiaPorDoctor(CEDULA)).thenReturn(List.of(a, b));
+
+        assertThat(citaService.emergenciaDoctor(CEDULA)).hasSize(2);
+        verify(notificacionService).canceladaPorDoctor(a);
+        verify(notificacionService).canceladaPorDoctor(b);
+    }
+
+    @Test
+    void emergenciaSinCitasNoAvisa() {
+        when(citaRepository.cancelarCitasDelDiaPorDoctor(CEDULA)).thenReturn(List.of());
+
+        assertThat(citaService.emergenciaDoctor(CEDULA)).isEmpty();
+        verify(notificacionService, never()).canceladaPorDoctor(any());
+    }
+
+    @Test
+    void emergenciaDeDoctorInexistente() {
+        assertThatThrownBy(() -> citaService.emergenciaDoctor("99999999"))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(citaRepository, never()).cancelarCitasDelDiaPorDoctor(anyString());
     }
 
     // ---------- Pagar ----------

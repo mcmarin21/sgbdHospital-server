@@ -10,6 +10,8 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.CitaService;
 import com.gitlab.mcmarin21.sgbdhospital.service.RecetaService;
+import com.gitlab.mcmarin21.sgbdhospital.service.exception.AccesoDenegadoException;
+import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Perfil;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,12 @@ public class CitaController {
     @PostMapping(path = "/{idCita}/cancelacion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public CitaResponse cancelar(Sesion sesion, @PathVariable Integer idCita,
                                  @Valid @RequestBody CancelacionCitaRequest request) {
+        if (request.porDoctor()) {
+            if (!sesion.es(Perfil.RECEPCIONISTA)) {
+                throw new AccesoDenegadoException("Solo la recepción puede cancelar en representación del doctor");
+            }
+            return citaService.cancelarPorDoctor(idCita, request.curp());
+        }
         sesion.exigirMismoPaciente(request.curp());
         return citaService.cancelar(idCita, request);
     }
