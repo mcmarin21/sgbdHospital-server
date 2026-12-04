@@ -35,7 +35,8 @@ public class Producto {
     @Column(name = "fabricante", nullable = false, length = 30)
     private String fabricante;
 
-    @Column(name = "existencias", nullable = false)
+    /** Suma de las existencias de sus lotes: la mantiene el trigger tr_lote_producto_existencias. */
+    @Column(name = "existencias", nullable = false, updatable = false)
     private Integer existencias;
 
     @OneToMany(mappedBy = "idProducto")

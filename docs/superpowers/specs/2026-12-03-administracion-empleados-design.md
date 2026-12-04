@@ -8,7 +8,9 @@ El usuario pidió avanzar sin preguntas; todas las decisiones de abajo son de Cl
 - `empleado.f_nac DATE NOT NULL` (RF: alta con fecha de nacimiento). Llenado la toma de la CURP.
 - `sol_cambio_datos`: una fila por dato (`campo`, `valor_nuevo`), estado P/A/R, quién resolvió y cuándo.
   Campos: nombre, ape_pat, ape_mat, curp, f_nac, cedula, especialidad, consultorio (doctor), ventanilla (recepción).
-  El número de empleado nunca se edita (es IDENTITY).
+  El número de empleado nunca se edita. Decisión del equipo (2026-12-03, opción A): aunque el RF 1.2.8.1 lo lista
+  entre los datos que se cambian con aprobación, es `id_empleado` (IDENTITY, llave primaria y usuario de login),
+  lo asigna el sistema como folio y no se modifica.
 - `sol_emergencia`: doctor, fecha (hoy), motivo, estado P/A/R, recepcionista que resolvió.
 - FKs a `paciente.curp` y `doctor.cedula_profesional` con `ON UPDATE CASCADE` para poder corregir CURP y cédula.
   Las bitácoras guardan el valor viejo (son registro histórico).

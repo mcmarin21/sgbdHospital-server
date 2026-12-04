@@ -70,6 +70,8 @@ public class SeguridadConfig {
                         .requestMatchers("/v1/empleado/solicitud-cambio").hasAnyRole(DOCTOR, RECEPCIONISTA)
                         .requestMatchers(HttpMethod.GET, "/v1/doctor").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
                         // Administración (RF 1.2.8.3)
+                        .requestMatchers(HttpMethod.GET, "/v1/almacen/**").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
+                        .requestMatchers("/v1/almacen/**").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/admin/**").hasRole(ADMINISTRADOR)
                         // Historial médico y bitácoras (RF 1.2.9 a 1.2.11)
                         .requestMatchers("/v1/paciente/*/historial-medico").hasRole(DOCTOR)
