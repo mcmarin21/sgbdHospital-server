@@ -75,10 +75,15 @@ public class SeguridadConfig {
                         // Caja (RF 1.2.7): cobra la recepción; la administración consulta los tiques
                         .requestMatchers(HttpMethod.GET, "/v1/caja/tique", "/v1/caja/tique/*").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
                         .requestMatchers("/v1/caja/**").hasRole(RECEPCIONISTA)
+                        // Estudios (RF 1.2.5.4): solo el doctor registra la realización; la recepción entrega
+                        .requestMatchers(HttpMethod.GET, "/v1/estudio").hasAnyRole(RECEPCIONISTA, DOCTOR, ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.POST, "/v1/estudio/*/realizacion").hasRole(DOCTOR)
+                        .requestMatchers(HttpMethod.POST, "/v1/estudio/*/entrega").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/admin/**").hasRole(ADMINISTRADOR)
                         // Historial médico y bitácoras (RF 1.2.9 a 1.2.11)
                         .requestMatchers("/v1/paciente/*/historial-medico").hasRole(DOCTOR)
                         .requestMatchers(HttpMethod.GET, "/v1/paciente/*/vacuna").hasAnyRole(PACIENTE, RECEPCIONISTA, ADMINISTRADOR, DOCTOR)
+                        .requestMatchers(HttpMethod.GET, "/v1/paciente/*/estudio").hasAnyRole(PACIENTE, RECEPCIONISTA, ADMINISTRADOR, DOCTOR)
                         .requestMatchers(HttpMethod.GET, "/v1/bitacora/estatus-cita").hasRole(ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/v1/bitacora/historial-cita").hasAnyRole(DOCTOR, ADMINISTRADOR)
                         // Pacientes

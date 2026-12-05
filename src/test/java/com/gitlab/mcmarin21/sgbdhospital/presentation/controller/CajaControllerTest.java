@@ -75,9 +75,10 @@ class CajaControllerTest {
 
     @Test
     void laRecepcionVeSoloLosServiciosQueSeCobranEnCaja() throws Exception {
+        // La aplicación de vacuna no aparece: se agrega sola al cobrar una vacuna
         mvc.perform(get("/v1/caja/servicio").header("Authorization", token(Perfil.RECEPCIONISTA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].nombre", containsInAnyOrder("Curación", "Inyección")));
+                .andExpect(jsonPath("$[*].nombre", containsInAnyOrder("Curación", "Inyección", "Rayos X")));
     }
 
     @Test
@@ -127,6 +128,39 @@ class CajaControllerTest {
     void laAdministracionNoVeElCatalogoDeVacunasDeCaja() throws Exception {
         mvc.perform(get("/v1/caja/vacuna").header("Authorization", token(Perfil.ADMINISTRADOR)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void laRecepcionNoRegistraLaRealizacionDeUnEstudio() throws Exception {
+        mvc.perform(post("/v1/estudio/1/realizacion").header("Authorization", token(Perfil.RECEPCIONISTA))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fDisponible\": \"2030-01-01\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unDoctorNoEntregaResultados() throws Exception {
+        mvc.perform(post("/v1/estudio/1/entrega").header("Authorization", token(Perfil.DOCTOR)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unPacienteNoVeLosEstudiosDeOtro() throws Exception {
+        mvc.perform(get("/v1/paciente/OTRO900101HDFXXX01/estudio").header("Authorization", token(Perfil.PACIENTE)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unPacienteNoVeLaListaGeneralDeEstudios() throws Exception {
+        mvc.perform(get("/v1/estudio").header("Authorization", token(Perfil.PACIENTE)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void laFechaParaRecogerEsObligatoria() throws Exception {
+        mvc.perform(post("/v1/estudio/1/realizacion").header("Authorization", token(Perfil.DOCTOR))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores", hasKey("fDisponible")));
     }
 
     private String curacion() {

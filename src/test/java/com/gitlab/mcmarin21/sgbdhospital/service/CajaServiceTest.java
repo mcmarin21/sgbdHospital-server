@@ -50,6 +50,7 @@ class CajaServiceTest {
     @Mock PacienteRepository pacienteRepository;
     @Mock AplicacionVacunaRepository aplicacionVacunaRepository;
     @Mock UsuarioRepository usuarioRepository;
+    @Mock EstudioRepository estudioRepository;
     @InjectMocks CajaService service;
 
     private Producto paracetamol;
@@ -255,11 +256,46 @@ class CajaServiceTest {
         });
     }
 
+    // ---------- Estudios (5e) ----------
+
     @Test
-    void losEstudiosNoSeCobranEnCaja() {
+    void unEstudioSinCurpSeRechaza() {
         assertThatThrownBy(() -> service.cobrar(venta(null, servicio(8, 1)), RECEPCION))
                 .isInstanceOf(OperacionNoPermitidaException.class)
-                .hasMessageContaining("curaciones e inyecciones");
+                .hasMessageContaining("pacientes registrados");
+    }
+
+    @Test
+    void elEstudioSeCobraYQuedaPorRealizar() {
+        List<Venta> guardadas = capturarVentas();
+        ArgumentCaptor<Estudio> estudio = ArgumentCaptor.forClass(Estudio.class);
+
+        service.cobrar(venta(curp("GOLM900515MDFNPR05"), servicio(8, 1)), RECEPCION);
+
+        assertThat(guardadas).singleElement().satisfies(v -> {
+            assertThat(v.getIdServicio()).isSameAs(rayosX);
+            assertThat(v.getSubtotal()).isEqualByComparingTo("500.00");
+            assertThat(v.getCurp()).isEqualTo("GOLM900515MDFNPR05");
+        });
+        verify(estudioRepository).save(estudio.capture());
+        assertThat(estudio.getValue().getEstado()).isEqualTo('P');
+        assertThat(estudio.getValue().getCurp()).isSameAs(maria);
+        assertThat(estudio.getValue().getIdServicio()).isSameAs(rayosX);
+        assertThat(estudio.getValue().getIdVenta()).isSameAs(guardadas.getFirst());
+    }
+
+    @Test
+    void dosVecesElMismoEstudioEnUnCobroSeRechaza() {
+        assertThatThrownBy(() -> service.cobrar(venta(curp("GOLM900515MDFNPR05"), servicio(8, 2)), RECEPCION))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("un estudio");
+    }
+
+    @Test
+    void unaCuracionNoCreaEstudio() {
+        service.cobrar(venta(null, servicio(2, 1)), RECEPCION);
+
+        verify(estudioRepository, never()).save(any());
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.service.notificacion;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Cita;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Consultorio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Doctor;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Estudio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.LineaPago;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
@@ -20,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -36,6 +38,8 @@ public class NotificacionService {
 
     private static final DateTimeFormatter FECHA_HORA =
             DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("es-MX"));
+    private static final DateTimeFormatter DIA =
+            DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-MX"));
     private static final int FALTAS_PARA_BAJA = 5;
 
     private final CanalNotificacion canal;
@@ -149,6 +153,20 @@ public class NotificacionService {
                         + "Confirmamos tu baja del sistema del hospital. Puedes volver a registrarte cuando quieras.\n");
     }
 
+    // ---------- Estudios ----------
+
+    /** RF 1.2.5.4: se avisa desde qué fecha se pueden recoger los resultados y hasta cuándo. */
+    public void estudioListo(Estudio e) {
+        Paciente p = e.getCurp();
+        enviar(p.getCorreo(),
+                "Resultados de tu estudio: " + e.getIdServicio().getNombre(),
+                "Hola " + nombre(p.getIdUsuario()) + ",\n\n"
+                        + "Tu estudio de " + e.getIdServicio().getNombre() + " ya se realizó.\n"
+                        + "Puedes recoger los resultados en la recepción a partir del " + dia(e.getFDisponible())
+                        + " y hasta el " + dia(e.getFLimite()) + " (7 días hábiles).\n"
+                        + "Solo se entregan una vez; si no los recoges en ese plazo, se destruyen.\n");
+    }
+
     // ---------- Utilidades ----------
 
     private void enviar(String para, String asunto, String mensaje) {
@@ -184,6 +202,10 @@ public class NotificacionService {
 
     private static String nombre(Usuario u) {
         return String.join(" ", u.getNombre(), u.getApePat(), u.getApeMat());
+    }
+
+    private static String dia(LocalDate f) {
+        return f.format(DIA);
     }
 
     private static String fecha(LocalDateTime f) {

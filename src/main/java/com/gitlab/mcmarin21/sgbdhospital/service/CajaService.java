@@ -1,6 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.service;
 
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.AplicacionVacuna;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Estudio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Producto;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Recepcionista;
@@ -29,7 +30,7 @@ import java.util.Set;
 
 /**
  * Caja (RF 1.2.5 a 1.2.7, reglas 1.1.5 a 1.1.7): la recepción cobra productos de la farmacia y servicios al público
- * general (vacunas solo a pacientes registrados), y cada cobro genera un tique. Los estudios van aparte.
+ * general (vacunas y estudios solo a pacientes registrados), y cada cobro genera un tique.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,8 +40,9 @@ public class CajaService {
     static final String TIPO_SERVICIO_VACUNACION = "Vacunación";
     /** Productos que se cobran en caja; las vacunas se aplican al cobrarlas (solo a pacientes registrados). */
     static final Set<String> TIPOS_PRODUCTO_VENDIBLES = Set.of("Medicamento", "Insumo", TIPO_VACUNA);
-    /** Servicios que se cobran en caja sin más registro (reglas 1.2.5). */
-    static final Set<String> TIPOS_SERVICIO_COBRABLES = Set.of("Curación", "Inyección");
+    static final String TIPO_SERVICIO_ESTUDIO = "Estudio";
+    /** Servicios que se cobran sueltos en caja; los estudios solo a pacientes registrados (reglas 1.2.5). */
+    static final Set<String> TIPOS_SERVICIO_COBRABLES = Set.of("Curación", "Inyección", TIPO_SERVICIO_ESTUDIO);
 
     private final ProductoRepository productoRepository;
     private final ServicioRepository servicioRepository;
@@ -51,6 +53,7 @@ public class CajaService {
     private final PacienteRepository pacienteRepository;
     private final AplicacionVacunaRepository aplicacionVacunaRepository;
     private final UsuarioRepository usuarioRepository;
+    private final EstudioRepository estudioRepository;
 
     @Transactional(readOnly = true)
     public List<ServicioCajaResponse> servicios() {
@@ -74,7 +77,7 @@ public class CajaService {
     /**
      * Cobra los conceptos y genera el tique. Los precios salen del catálogo; los productos se dan de baja por venta
      * de sus lotes no caducados. Cada vacuna lleva su servicio de aplicación y queda registrada en el historial del
-     * paciente (reglas 1.1.6.1). Si algo falla no se cobra nada.
+     * paciente (reglas 1.1.6.1); cada estudio queda por realizar (reglas 1.1.6.4). Si algo falla no se cobra nada.
      */
     @Transactional
     public TiqueResponse cobrar(VentaRequest req, Sesion sesion) {
@@ -112,14 +115,26 @@ public class CajaService {
             aVender.put(p, cantidad);
         });
         Map<Servicio, Integer> aCobrar = new LinkedHashMap<>();
-        servicios.forEach((id, cantidad) -> aCobrar.put(servicioCobrable(id), cantidad));
+        List<Servicio> estudios = new ArrayList<>();
+        servicios.forEach((id, cantidad) -> {
+            Servicio s = servicioCobrable(id);
+            if (esEstudio(s)) {
+                if (cantidad > 1) {
+                    throw new OperacionNoPermitidaException("Se cobra un estudio de " + s.getNombre() + " por cobro");
+                }
+                estudios.add(s);
+            }
+            aCobrar.put(s, cantidad);
+        });
 
         ClienteRequest cliente = limpiar(req.cliente());
         Paciente paciente = null;
-        if (!vacunas.isEmpty()) {
-            // Las vacunas solo se aplican a pacientes registrados; el cliente es ese paciente
-            paciente = pacienteVacunable(cliente);
+        if (!vacunas.isEmpty() || !estudios.isEmpty()) {
+            // Vacunas y estudios solo para pacientes registrados; el cliente es ese paciente
+            paciente = pacienteRegistrado(cliente);
             cliente = cliente(paciente);
+        }
+        if (!vacunas.isEmpty()) {
             aCobrar.merge(servicioAplicacion(), vacunas.size(), Integer::sum);
         }
 
@@ -137,8 +152,13 @@ public class CajaService {
                 ventaDeVacuna.put(p, v);
             }
         }
+        Map<Servicio, Venta> ventaDeEstudio = new LinkedHashMap<>();
         for (Map.Entry<Servicio, Integer> e : aCobrar.entrySet()) {
-            ventas.add(venta(cliente, null, e.getKey(), e.getKey().getPrecio(), e.getValue()));
+            Venta v = venta(cliente, null, e.getKey(), e.getKey().getPrecio(), e.getValue());
+            ventas.add(v);
+            if (esEstudio(e.getKey())) {
+                ventaDeEstudio.put(e.getKey(), v);
+            }
         }
 
         Tique tique = new Tique();
@@ -157,6 +177,16 @@ public class CajaService {
             aplicacionVacunaRepository.save(a);
         }
         aplicacionVacunaRepository.flush();
+        for (Servicio s : estudios) {
+            Estudio e = new Estudio();
+            e.setCurp(paciente);
+            e.setIdServicio(s);
+            e.setIdVenta(ventaDeEstudio.get(s));
+            e.setEstado('P');
+            e.setFSolicitud(ahora);
+            estudioRepository.save(e);
+        }
+        estudioRepository.flush();
         return tique(tique.getId());
     }
 
@@ -202,14 +232,19 @@ public class CajaService {
                 .orElseThrow(() -> new IllegalStateException("Falta el servicio de aplicación de vacuna en el catálogo"));
     }
 
-    /** La vacuna exige la CURP de un paciente registrado y sin baja. */
-    private Paciente pacienteVacunable(ClienteRequest cliente) {
+    private static boolean esEstudio(Servicio s) {
+        return TIPO_SERVICIO_ESTUDIO.equals(s.getIdTipoServicio().getTipoServicio());
+    }
+
+    /** Vacunas y estudios exigen la CURP de un paciente registrado y sin baja. */
+    private Paciente pacienteRegistrado(ClienteRequest cliente) {
         if (cliente == null || cliente.curp() == null) {
-            throw new OperacionNoPermitidaException("Las vacunas solo se aplican a pacientes registrados: falta la CURP");
+            throw new OperacionNoPermitidaException(
+                    "Las vacunas y los estudios solo se ofrecen a pacientes registrados: falta la CURP");
         }
         Paciente p = pacienteRepository.findById(cliente.curp())
                 .orElseThrow(() -> new RecursoNoEncontradoException("No hay un paciente registrado con la CURP "
-                        + cliente.curp() + "; las vacunas solo se aplican a pacientes registrados"));
+                        + cliente.curp() + "; las vacunas y los estudios solo se ofrecen a pacientes registrados"));
         if (p.getFBaja() != null) {
             throw new OperacionNoPermitidaException("El paciente " + p.getCurp() + " está dado de baja");
         }
@@ -226,7 +261,7 @@ public class CajaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el servicio " + id));
         if (!TIPOS_SERVICIO_COBRABLES.contains(s.getIdTipoServicio().getTipoServicio())) {
             throw new OperacionNoPermitidaException(s.getNombre()
-                    + " no se cobra suelto en caja: solo curaciones e inyecciones (la aplicación de vacuna se agrega"
+                    + " no se cobra suelto en caja: solo curaciones, inyecciones y estudios (la aplicación de vacuna se agrega"
                     + " sola al cobrar la vacuna)");
         }
         return s;

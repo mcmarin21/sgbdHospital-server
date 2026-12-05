@@ -392,6 +392,10 @@ class CitaServiceTest {
 
     @Test
     void noPasaAAtencionDespuesDeLaTolerancia() {
+        // Entre las 00:00 y las 00:17 la cita de hace 17 minutos sería de ayer y la regla que aplica es otra
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                java.time.LocalTime.now().isAfter(java.time.LocalTime.of(0, 18)),
+                "La cita de prueba caería en el día anterior");
         citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(-17), EstadoPago.PAGADA);
 
         assertThatThrownBy(() -> citaService.iniciarAtencion(1))
