@@ -45,7 +45,7 @@ public class Venta {
     @Column(name = "curp", length = 18)
     private String curp;
 
-    @Column(name = "subtotal", nullable = false, precision = 18)
+    @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
 
     @Column(name = "cantidad", nullable = false)

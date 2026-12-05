@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -27,7 +27,8 @@ public class Tique {
     private Recepcionista idRecepcionista;
 
     @Column(name = "fecha", nullable = false)
-    private LocalDate fecha;
+    /** Fecha y hora del pago. */
+    private LocalDateTime fecha;
 
     @ManyToMany
     @JoinTable(name = "tique_venta", schema = "dbo",

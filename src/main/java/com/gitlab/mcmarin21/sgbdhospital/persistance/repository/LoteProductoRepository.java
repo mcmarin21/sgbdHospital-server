@@ -31,6 +31,32 @@ public interface LoteProductoRepository extends JpaRepository<LoteProducto, Inte
     Integer darDeBaja(@Param("idLote") Integer idLote, @Param("cantidad") Integer cantidad,
                       @Param("tipo") String tipo, @Param("idUsuario") Integer idUsuario);
 
+    /** Piezas que se pueden vender: las de lotes no caducados (las caducadas esperan su baja). */
+    @Query("""
+            select coalesce(sum(l.existencias), 0) from LoteProducto l
+            where l.idProducto.id = :idProducto and (l.fCaducidad is null or l.fCaducidad >= :hoy)
+            """)
+    Integer disponibleParaVenta(@Param("idProducto") Integer idProducto, @Param("hoy") LocalDate hoy);
+
+    /**
+     * Ejecuta dbo.sp_descontar_producto: baja por venta ('V') repartida entre lotes no caducados, primero los que
+     * caducan antes. Si no alcanza, falla sin descontar nada. Devuelve los lotes usados.
+     */
+    @Query(value = "EXEC dbo.sp_descontar_producto @id_producto = :idProducto, @cantidad = :cantidad, @id_usuario = :idUsuario",
+            nativeQuery = true)
+    List<LoteUsado> descontar(@Param("idProducto") Integer idProducto, @Param("cantidad") Integer cantidad,
+                              @Param("idUsuario") Integer idUsuario);
+
+    interface LoteUsado {
+        Integer getIdLote();
+
+        String getLote();
+
+        LocalDate getFCaducidad();
+
+        Integer getCantidad();
+    }
+
     String COLUMNAS_BAJA = """
             SELECT id_baja AS idBaja, f_baja AS fBaja, tipo, id_producto AS idProducto, producto,
                    id_lote AS idLote, lote, cantidad, usuario

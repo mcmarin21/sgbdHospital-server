@@ -72,6 +72,9 @@ public class SeguridadConfig {
                         // Administración (RF 1.2.8.3)
                         .requestMatchers(HttpMethod.GET, "/v1/almacen/**").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
                         .requestMatchers("/v1/almacen/**").hasRole(RECEPCIONISTA)
+                        // Caja (RF 1.2.7): cobra la recepción; la administración consulta los tiques
+                        .requestMatchers(HttpMethod.GET, "/v1/caja/tique", "/v1/caja/tique/*").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
+                        .requestMatchers("/v1/caja/**").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/admin/**").hasRole(ADMINISTRADOR)
                         // Historial médico y bitácoras (RF 1.2.9 a 1.2.11)
                         .requestMatchers("/v1/paciente/*/historial-medico").hasRole(DOCTOR)
