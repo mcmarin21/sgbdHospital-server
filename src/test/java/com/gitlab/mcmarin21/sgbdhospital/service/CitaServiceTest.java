@@ -78,6 +78,7 @@ class CitaServiceTest {
         when(estadoCitaRepository.findByEstadoIgnoreCase(anyString()))
                 .thenAnswer(inv -> Optional.of(estado(inv.getArgument(0))));
         when(citaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(citaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(lineaPagoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -99,6 +100,18 @@ class CitaServiceTest {
         CitaResponse r = citaService.registrar(request(horaCerrada(Duration.ofHours(60))));
 
         assertThat(Duration.between(r.pago().fExpedicion(), r.pago().fVencimiento())).isEqualTo(Duration.ofHours(1));
+    }
+
+    @Test
+    void siOtraPersonaTomaElHorarioAlMismoTiempoSeRechazaSinNotificar() {
+        when(citaRepository.saveAndFlush(any()))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("tr_cita_horario_unico"));
+
+        assertThatThrownBy(() -> citaService.registrar(request(horaCerrada(Duration.ofDays(5)))))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("se acaba de ocupar");
+        verify(lineaPagoRepository, never()).save(any());
+        verify(notificacionService, never()).citaAgendada(any(), any());
     }
 
     @Test
@@ -411,6 +424,7 @@ class CitaServiceTest {
                 .isInstanceOf(OperacionNoPermitidaException.class)
                 .hasMessageContaining(mensaje);
         verify(citaRepository, never()).save(any());
+        verify(citaRepository, never()).saveAndFlush(any());
     }
 
     private static RegistroCitaRequest request(LocalDateTime fecha) {

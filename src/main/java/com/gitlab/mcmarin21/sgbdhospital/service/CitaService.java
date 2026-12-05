@@ -21,6 +21,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaRespons
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
 import com.gitlab.mcmarin21.sgbdhospital.service.notificacion.NotificacionService;
 import jakarta.persistence.EntityManager;
@@ -122,7 +123,12 @@ public class CitaService {
         cita.setFecha(Timestamp.valueOf(inicio));
         cita.setFAgendada(Timestamp.valueOf(ahora));
         cita.setIdEstadoCita(estadoCita(EstadosCita.PAGO_PENDIENTE));
-        cita = citaRepository.save(cita);
+        try {
+            cita = citaRepository.saveAndFlush(cita);
+        } catch (DataIntegrityViolationException e) {
+            // tr_cita_horario_unico: otra persona tomó ese horario entre la validación y el guardado
+            throw new OperacionNoPermitidaException("Ese horario se acaba de ocupar; elige otro");
+        }
 
         LineaPago linea = new LineaPago();
         linea.setIdCita(cita);
