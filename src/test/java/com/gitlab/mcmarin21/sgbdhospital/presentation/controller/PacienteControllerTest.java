@@ -144,6 +144,14 @@ class PacienteControllerTest {
     }
 
     @Test
+    void rechazaFechaDeNacimientoDeHaceMasDe120Anios() throws Exception {
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("2001-01-01", "1800-01-01")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.fNac").value("no puede ser de hace 120 años o más"));
+    }
+
+    @Test
     void loginCorrecto() throws Exception {
         registrar();
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)

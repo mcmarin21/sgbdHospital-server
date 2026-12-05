@@ -1,6 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.dto;
 
-import jakarta.validation.constraints.Past;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.validation.FechaNacimiento;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -12,6 +12,6 @@ public record CorreccionPacienteRequest(
         @Size(min = 1, max = 50) String nombre,
         @Size(min = 1, max = 50) String apePat,
         @Size(min = 1, max = 50) String apeMat,
-        @Past LocalDate fNac
+        @FechaNacimiento LocalDate fNac
 ) {
 }

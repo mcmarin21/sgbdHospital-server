@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.dto;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.validation.FechaNacimiento;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Turno;
 import jakarta.validation.constraints.*;
 
@@ -11,7 +12,7 @@ public record AltaRecepcionistaRequest(
         @NotBlank @Size(max = 50) String apePat,
         @NotBlank @Size(max = 50) String apeMat,
         @NotBlank @Pattern(regexp = "[A-Za-z0-9]{18}", message = "debe tener 18 caracteres alfanuméricos") String curp,
-        @NotNull @Past LocalDate fNac,
+        @NotNull @FechaNacimiento(edadMinima = 18, edadMaxima = 100) LocalDate fNac,
         @NotBlank @Size(min = 8, max = 20)
         @Pattern(regexp = "(?:\\D*\\d){2}.*", message = "debe tener al menos 2 caracteres numéricos") String contrasena,
         @NotNull Turno turno,

@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.dto;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.validation.FechaNacimiento;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -16,7 +17,7 @@ public record RegistroPacienteRequest(
         String contrasena,
         @NotBlank @Email @Size(max = 100) String correo,
         @NotBlank @Pattern(regexp = "\\+?\\d{7,14}", message = "debe ser un número telefónico válido") String telefono,
-        @NotNull @Past LocalDate fNac,
+        @NotNull @FechaNacimiento LocalDate fNac,
         @Size(max = 150) String tutor,
         @NotBlank @Size(max = 3) String tipoSangre,
         @NotNull @Valid DireccionRequest direccion,
