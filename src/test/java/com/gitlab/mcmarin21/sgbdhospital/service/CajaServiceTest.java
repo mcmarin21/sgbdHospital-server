@@ -179,7 +179,7 @@ class CajaServiceTest {
         assertThat(guardadas.get(1).getSubtotal()).isEqualByComparingTo("50.00");
         verify(aplicacionVacunaRepository).save(registro.capture());
         AplicacionVacuna a = registro.getValue();
-        assertThat(a.getCurp()).isSameAs(maria);
+        assertThat(a.getCurp()).isEqualTo("GOLM900515MDFNPR05");
         assertThat(a.getIdLote().getId()).isEqualTo(15);
         assertThat(a.getIdVenta()).isSameAs(guardadas.get(0));
         assertThat(a.getIdUsuario().getId()).isEqualTo(ID_USUARIO);
@@ -189,7 +189,7 @@ class CajaServiceTest {
     @Test
     void elClienteDeUnaVacunaEsElPacienteRegistrado() {
         List<Venta> guardadas = capturarVentas();
-        ClienteRequest otroNombre = new ClienteRequest("Otro", "Nombre", null, null, "golm900515mdfnpr05");
+        ClienteRequest otroNombre = new ClienteRequest("Otro", "Nombre", null, null, "golm900515mdfnpr05", null);
 
         service.cobrar(venta(otroNombre, producto(14, 1), producto(1, 1)), RECEPCION);
 
@@ -203,25 +203,83 @@ class CajaServiceTest {
     void unaVacunaSinCurpSeRechaza() {
         assertThatThrownBy(() -> service.cobrar(venta(null, producto(14, 1)), RECEPCION))
                 .isInstanceOf(OperacionNoPermitidaException.class)
-                .hasMessageContaining("pacientes registrados");
+                .hasMessageContaining("requieren la CURP");
         verify(loteProductoRepository, never()).descontar(any(), any(), any());
     }
 
     @Test
-    void unaVacunaParaQuienNoEsPacienteSeRechaza() {
+    void unaPersonaSinRegistroSeVacunaConSusDatos() {
+        List<Venta> guardadas = capturarVentas();
+        ArgumentCaptor<AplicacionVacuna> registro = ArgumentCaptor.forClass(AplicacionVacuna.class);
+        ClienteRequest luis = new ClienteRequest("Luis", "Ortega", null, "5598765432", "oepl950310hdfrns07", null);
+
+        service.cobrar(venta(luis, producto(14, 1)), RECEPCION);
+
+        assertThat(guardadas).allSatisfy(v -> {
+            assertThat(v.getNombre()).isEqualTo("Luis");
+            assertThat(v.getCurp()).isEqualTo("OEPL950310HDFRNS07");
+        });
+        verify(aplicacionVacunaRepository).save(registro.capture());
+        assertThat(registro.getValue().getCurp()).isEqualTo("OEPL950310HDFRNS07");
+    }
+
+    @Test
+    void unaPersonaSinRegistroNiDatosSeRechaza() {
         assertThatThrownBy(() -> service.cobrar(venta(curp("XXXX000000HDFXXX00"), producto(14, 1)), RECEPCION))
-                .isInstanceOf(RecursoNoEncontradoException.class);
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("captura nombre, apellido paterno y teléfono");
         verify(loteProductoRepository, never()).descontar(any(), any(), any());
     }
 
     @Test
-    void unaVacunaParaUnPacienteDadoDeBajaSeRechaza() {
+    void conSoloLaCurpSeCompletaConSuCompraAnterior() {
+        List<Venta> guardadas = capturarVentas();
+        Venta anterior = new Venta();
+        anterior.setCurp("OEPL950310HDFRNS07");
+        anterior.setNombre("Luis");
+        anterior.setApePat("Ortega");
+        anterior.setApeMat("Pineda");
+        anterior.setTelCliente("5598765432");
+        when(ventaRepository.findFirstByCurpOrderByIdDesc("OEPL950310HDFRNS07")).thenReturn(Optional.of(anterior));
+
+        service.cobrar(venta(curp("oepl950310hdfrns07"), servicio(8, 1)), RECEPCION);
+
+        assertThat(guardadas).singleElement().satisfies(v -> {
+            assertThat(v.getNombre()).isEqualTo("Luis");
+            assertThat(v.getApeMat()).isEqualTo("Pineda");
+            assertThat(v.getTelCliente()).isEqualTo("5598765432");
+        });
+    }
+
+    @Test
+    void unPacienteDadoDeBajaTambienSeVacunaConLosDatosDeSuRegistro() {
+        List<Venta> guardadas = capturarVentas();
         when(pacienteRepository.findById("BAJA900101HDFXXX01"))
                 .thenReturn(Optional.of(paciente("BAJA900101HDFXXX01", java.time.LocalDate.now().minusDays(3))));
 
-        assertThatThrownBy(() -> service.cobrar(venta(curp("BAJA900101HDFXXX01"), producto(14, 1)), RECEPCION))
-                .isInstanceOf(OperacionNoPermitidaException.class)
-                .hasMessageContaining("baja");
+        service.cobrar(venta(curp("BAJA900101HDFXXX01"), producto(14, 1)), RECEPCION);
+
+        assertThat(guardadas).allSatisfy(v -> assertThat(v.getNombre()).isEqualTo("María Fernanda"));
+    }
+
+    @Test
+    void losDatosPorCurpSalenDelPacienteODeSuCompraAnterior() {
+        Venta anterior = new Venta();
+        anterior.setCurp("OEPL950310HDFRNS07");
+        anterior.setNombre("Luis");
+        when(ventaRepository.findFirstByCurpOrderByIdDesc("OEPL950310HDFRNS07")).thenReturn(Optional.of(anterior));
+
+        assertThat(service.cliente("golm900515mdfnpr05")).satisfies(c -> {
+            assertThat(c.pacienteRegistrado()).isTrue();
+            assertThat(c.nombre()).isEqualTo("María Fernanda");
+            assertThat(c.correo()).isEqualTo("maria@correo.com");
+        });
+        assertThat(service.cliente("OEPL950310HDFRNS07")).satisfies(c -> {
+            assertThat(c.pacienteRegistrado()).isFalse();
+            assertThat(c.nombre()).isEqualTo("Luis");
+        });
+        assertThatThrownBy(() -> service.cliente("XXXX000000HDFXXX00"))
+                .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
     @Test
@@ -262,7 +320,7 @@ class CajaServiceTest {
     void unEstudioSinCurpSeRechaza() {
         assertThatThrownBy(() -> service.cobrar(venta(null, servicio(8, 1)), RECEPCION))
                 .isInstanceOf(OperacionNoPermitidaException.class)
-                .hasMessageContaining("pacientes registrados");
+                .hasMessageContaining("requieren la CURP");
     }
 
     @Test
@@ -279,9 +337,23 @@ class CajaServiceTest {
         });
         verify(estudioRepository).save(estudio.capture());
         assertThat(estudio.getValue().getEstado()).isEqualTo('P');
-        assertThat(estudio.getValue().getCurp()).isSameAs(maria);
+        assertThat(estudio.getValue().getCurp()).isEqualTo("GOLM900515MDFNPR05");
+        assertThat(estudio.getValue().getCorreo()).isEqualTo("maria@correo.com");
         assertThat(estudio.getValue().getIdServicio()).isSameAs(rayosX);
         assertThat(estudio.getValue().getIdVenta()).isSameAs(guardadas.getFirst());
+    }
+
+    @Test
+    void elEstudioDeAlguienSinRegistroGuardaElCorreoQueDio() {
+        ArgumentCaptor<Estudio> estudio = ArgumentCaptor.forClass(Estudio.class);
+        ClienteRequest luis = new ClienteRequest("Luis", "Ortega", null, "5598765432", "OEPL950310HDFRNS07",
+                "luis@correo.com");
+
+        service.cobrar(venta(luis, servicio(8, 1)), RECEPCION);
+
+        verify(estudioRepository).save(estudio.capture());
+        assertThat(estudio.getValue().getCurp()).isEqualTo("OEPL950310HDFRNS07");
+        assertThat(estudio.getValue().getCorreo()).isEqualTo("luis@correo.com");
     }
 
     @Test
@@ -320,7 +392,7 @@ class CajaServiceTest {
     @Test
     void elClienteSeGuardaLimpioEnCadaRenglon() {
         List<Venta> guardadas = capturarVentas();
-        ClienteRequest cliente = new ClienteRequest(" Mario ", "Estrada", "", null, "golm900515mdfnpr05");
+        ClienteRequest cliente = new ClienteRequest(" Mario ", "Estrada", "", null, "golm900515mdfnpr05", null);
 
         service.cobrar(venta(cliente, producto(1, 1), servicio(2, 1)), RECEPCION);
 
@@ -333,7 +405,7 @@ class CajaServiceTest {
 
     @Test
     void unClienteSinDatosEsPublicoGeneral() {
-        assertThat(CajaService.limpiar(new ClienteRequest(" ", "", null, null, null))).isNull();
+        assertThat(CajaService.limpiar(new ClienteRequest(" ", "", null, null, null, " "))).isNull();
     }
 
     @Test
@@ -376,7 +448,7 @@ class CajaServiceTest {
     }
 
     private static ClienteRequest curp(String curp) {
-        return new ClienteRequest(null, null, null, null, curp);
+        return new ClienteRequest(null, null, null, null, curp, null);
     }
 
     private static Paciente paciente(String curp, java.time.LocalDate baja) {
@@ -388,6 +460,7 @@ class CajaServiceTest {
         p.setCurp(curp);
         p.setIdUsuario(u);
         p.setTelefono("5512345678");
+        p.setCorreo("maria@correo.com");
         p.setFBaja(baja);
         return p;
     }

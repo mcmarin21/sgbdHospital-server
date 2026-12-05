@@ -7,7 +7,10 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/** Vacuna aplicada a un paciente (reglas 1.1.6.1): la vacuna se conoce por su lote. */
+/**
+ * Vacuna aplicada a una persona (reglas 1.1.6.1): se identifica por CURP y no tiene que ser paciente registrado (su
+ * nombre y teléfono están en el renglón de venta). La vacuna se conoce por su lote.
+ */
 @NoArgsConstructor
 @Getter
 @Setter
@@ -19,9 +22,8 @@ public class AplicacionVacuna {
     @Column(name = "id_aplicacion", nullable = false)
     private Integer id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "curp", nullable = false)
-    private Paciente curp;
+    @Column(name = "curp", nullable = false, length = 18)
+    private String curp;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "id_lote", nullable = false)

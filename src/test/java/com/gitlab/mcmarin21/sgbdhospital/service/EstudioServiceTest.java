@@ -35,7 +35,6 @@ class EstudioServiceTest {
     private static final Sesion RECEPCION = new Sesion(21, Perfil.RECEPCIONISTA, "Karla", null, 11, null);
 
     @Mock EstudioRepository estudioRepository;
-    @Mock PacienteRepository pacienteRepository;
     @Mock DoctorRepository doctorRepository;
     @Mock UsuarioRepository usuarioRepository;
     @Mock NotificacionService notificacionService;

@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -74,13 +75,15 @@ public class CitaService {
     private final LineaPagoRepository lineaPagoRepository;
     private final NotificacionService notificacionService;
     private final EntityManager entityManager;
+    /** Hora actual; es un bean para que las pruebas fijen la hora (ver RelojConfig). */
+    private final Clock clock;
 
     @Transactional
     public CitaResponse registrar(RegistroCitaRequest req) {
         String cedula = req.cedulaProfesional().trim();
         String curp = req.curp().trim().toUpperCase(Locale.ROOT);
         LocalDateTime inicio = req.fecha().truncatedTo(ChronoUnit.MINUTES);
-        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         if (inicio.getMinute() != 0) {
             throw new OperacionNoPermitidaException("Las citas son en horas cerradas (ej. 8:00, 9:00)");
@@ -146,7 +149,7 @@ public class CitaService {
     @Transactional
     public CitaResponse cancelar(Integer idCita, CancelacionCitaRequest req) {
         String curp = req.curp().trim().toUpperCase(Locale.ROOT);
-        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         Cita cita = citaRepository.findById(idCita)
                 .filter(c -> c.getCurp().getCurp().equalsIgnoreCase(curp))
@@ -197,7 +200,7 @@ public class CitaService {
     @Transactional
     public CitaResponse cancelarPorDoctor(Integer idCita, String curpPaciente) {
         String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
-        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         Cita cita = citaRepository.findById(idCita)
                 .filter(c -> c.getCurp().getCurp().equalsIgnoreCase(curp))
@@ -247,7 +250,7 @@ public class CitaService {
     @Transactional
     public ComprobanteCitaResponse pagar(Integer idCita, PagoCitaRequest req) {
         String curp = req.curp().trim().toUpperCase(Locale.ROOT);
-        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         Cita cita = citaRepository.findById(idCita)
                 .filter(c -> c.getCurp().getCurp().equalsIgnoreCase(curp))
@@ -284,7 +287,7 @@ public class CitaService {
     @Transactional(readOnly = true)
     public List<CitaDelDiaResponse> citasDelDia(String curpPaciente) {
         String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
-        return citaRepository.findDelDiaPaciente(curp, LocalDate.now()).stream()
+        return citaRepository.findDelDiaPaciente(curp, LocalDate.now(clock)).stream()
                 .map(c -> new CitaDelDiaResponse(
                         c.getIdCita(),
                         c.getFecha(),
@@ -318,7 +321,7 @@ public class CitaService {
 
     @Transactional
     public CitaResponse iniciarAtencion(Integer idCita) {
-        LocalDateTime ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime ahora = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
         Cita cita = citaRepository.findById(idCita)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la cita " + idCita));

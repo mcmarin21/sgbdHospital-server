@@ -7,6 +7,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Estudio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.LineaPago;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Venta;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.CitaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.LineaPagoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
@@ -155,12 +156,19 @@ public class NotificacionService {
 
     // ---------- Estudios ----------
 
-    /** RF 1.2.5.4: se avisa desde qué fecha se pueden recoger los resultados y hasta cuándo. */
+    /**
+     * RF 1.2.5.4: se avisa desde qué fecha se pueden recoger los resultados y hasta cuándo. Sin correo (persona sin
+     * registro que no lo dio) la recepción le avisa por teléfono.
+     */
     public void estudioListo(Estudio e) {
-        Paciente p = e.getCurp();
-        enviar(p.getCorreo(),
+        if (e.getCorreo() == null || e.getCorreo().isBlank()) {
+            log.info("Estudio {} listo: la persona {} no dejó correo; avisar por teléfono", e.getId(), e.getCurp());
+            return;
+        }
+        Venta v = e.getIdVenta();
+        enviar(e.getCorreo(),
                 "Resultados de tu estudio: " + e.getIdServicio().getNombre(),
-                "Hola " + nombre(p.getIdUsuario()) + ",\n\n"
+                "Hola " + v.getNombre() + " " + v.getApePat() + ",\n\n"
                         + "Tu estudio de " + e.getIdServicio().getNombre() + " ya se realizó.\n"
                         + "Puedes recoger los resultados en la recepción a partir del " + dia(e.getFDisponible())
                         + " y hasta el " + dia(e.getFLimite()) + " (7 días hábiles).\n"

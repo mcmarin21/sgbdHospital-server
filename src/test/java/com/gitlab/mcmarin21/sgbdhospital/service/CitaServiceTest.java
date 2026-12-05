@@ -14,7 +14,6 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -22,9 +21,11 @@ import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -55,13 +56,18 @@ class CitaServiceTest {
     @Mock LineaPagoRepository lineaPagoRepository;
     @Mock NotificacionService notificacionService;
     @Mock EntityManager entityManager;
-    @InjectMocks CitaService citaService;
+    /** Hora fija (hoy a mediodía): las pruebas no dependen de la hora en que se corren. */
+    private static final LocalDateTime AHORA = LocalDate.now().atTime(12, 0);
+    private static final Clock RELOJ = Clock.fixed(AHORA.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+    CitaService citaService;
 
     private Doctor doctor;
     private Paciente paciente;
 
     @BeforeEach
     void datos() {
+        citaService = new CitaService(citaRepository, doctorRepository, pacienteRepository, estadoCitaRepository,
+                lineaPagoRepository, notificacionService, entityManager, RELOJ);
         Especialidad especialidad = new Especialidad();
         especialidad.setPrecio(new BigDecimal("200.00"));
         doctor = new Doctor();
@@ -121,7 +127,7 @@ class CitaServiceTest {
 
     @Test
     void rechazaMasDe3Meses() {
-        LocalDateTime fecha = LocalDateTime.now().plusMonths(3).plusDays(2).truncatedTo(ChronoUnit.HOURS);
+        LocalDateTime fecha = AHORA.plusMonths(3).plusDays(2).truncatedTo(ChronoUnit.HOURS);
         assertRechazo(request(fecha), "3 meses");
     }
 
@@ -138,7 +144,7 @@ class CitaServiceTest {
 
     @Test
     void permiteMenorDeEdadConTutor() {
-        paciente.setFNac(LocalDate.now().minusYears(10));
+        paciente.setFNac(AHORA.toLocalDate().minusYears(10));
         paciente.setTutor("María López");
         assertThat(citaService.registrar(request(horaCerrada(Duration.ofDays(5))))).isNotNull();
     }
@@ -392,10 +398,6 @@ class CitaServiceTest {
 
     @Test
     void noPasaAAtencionDespuesDeLaTolerancia() {
-        // Entre las 00:00 y las 00:17 la cita de hace 17 minutos sería de ayer y la regla que aplica es otra
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-                java.time.LocalTime.now().isAfter(java.time.LocalTime.of(0, 18)),
-                "La cita de prueba caería en el día anterior");
         citaGuardada(EstadosCita.PAGADA, Duration.ofMinutes(-17), EstadoPago.PAGADA);
 
         assertThatThrownBy(() -> citaService.iniciarAtencion(1))
@@ -437,7 +439,7 @@ class CitaServiceTest {
 
     /** Ahora + anticipación, redondeado a la siguiente hora cerrada. */
     private static LocalDateTime horaCerrada(Duration anticipacion) {
-        return LocalDateTime.now().plus(anticipacion).truncatedTo(ChronoUnit.HOURS).plusHours(1);
+        return AHORA.plus(anticipacion).truncatedTo(ChronoUnit.HOURS).plusHours(1);
     }
 
     private static EstadoCita estado(String nombre) {
@@ -460,7 +462,7 @@ class CitaServiceTest {
 
         LineaPago linea = citaGuardada(EstadosCita.PAGO_PENDIENTE, Duration.ofDays(5), EstadoPago.POR_PAGAR);
         linea.getIdCita().setFecha(Timestamp.valueOf(horaCerrada(Duration.ofDays(5))));
-        linea.setFVencimiento(Timestamp.valueOf(LocalDateTime.now().plus(venceEn)));
+        linea.setFVencimiento(Timestamp.valueOf(AHORA.plus(venceEn)));
         return linea;
     }
 
@@ -477,8 +479,8 @@ class CitaServiceTest {
         cita.setId(1);
         cita.setCedulaProfesional(doctor);
         cita.setCurp(paciente);
-        cita.setFecha(Timestamp.valueOf(LocalDateTime.now().plus(anticipacion)));
-        cita.setFAgendada(Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
+        cita.setFecha(Timestamp.valueOf(AHORA.plus(anticipacion)));
+        cita.setFAgendada(Timestamp.valueOf(AHORA.minusDays(1)));
         cita.setIdEstadoCita(estado(estadoCita));
 
         LineaPago linea = new LineaPago();
@@ -486,8 +488,8 @@ class CitaServiceTest {
         linea.setIdCita(cita);
         linea.setImporte(new BigDecimal("200.00"));
         linea.setEstado(estadoPago.codigo());
-        linea.setFExpedicion(Timestamp.valueOf(LocalDateTime.now().minusDays(1)));
-        linea.setFVencimiento(Timestamp.valueOf(LocalDateTime.now().minusDays(1).plusHours(8)));
+        linea.setFExpedicion(Timestamp.valueOf(AHORA.minusDays(1)));
+        linea.setFVencimiento(Timestamp.valueOf(AHORA.minusDays(1).plusHours(8)));
 
         when(citaRepository.findById(1)).thenReturn(Optional.of(cita));
         when(lineaPagoRepository.findFirstByIdCita_IdOrderByIdDesc(1)).thenReturn(Optional.of(linea));

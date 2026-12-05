@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface VentaRepository extends JpaRepository<Venta, Integer> {
 
@@ -15,4 +16,7 @@ public interface VentaRepository extends JpaRepository<Venta, Integer> {
             where t.id = :folio order by v.id
             """)
     List<Venta> delTique(@Param("folio") Integer folio);
+
+    /** La compra más reciente con esa CURP: sirve para llenar los datos de quien no es paciente. */
+    Optional<Venta> findFirstByCurpOrderByIdDesc(String curp);
 }

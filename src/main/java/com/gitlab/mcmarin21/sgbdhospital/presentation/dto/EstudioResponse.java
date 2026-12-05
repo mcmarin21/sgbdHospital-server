@@ -9,7 +9,10 @@ import java.time.LocalDateTime;
 public record EstudioResponse(
         Integer idEstudio,
         String curp,
-        String paciente,
+        String persona,
+        Boolean pacienteRegistrado,
+        String telefono,
+        String correo,
         Integer idServicio,
         String estudio,
         String estado,
@@ -25,7 +28,8 @@ public record EstudioResponse(
 ) {
     public static EstudioResponse de(EstudioRepository.EstudioVista e) {
         String doctor = e.getCedulaProfesional() == null ? null : e.getDoctor();
-        return new EstudioResponse(e.getIdEstudio(), e.getCurp(), e.getPaciente(), e.getIdServicio(), e.getEstudio(),
+        return new EstudioResponse(e.getIdEstudio(), e.getCurp(), e.getPersona(), e.getPacienteRegistrado(),
+                e.getTelefono(), e.getCorreo(), e.getIdServicio(), e.getEstudio(),
                 e.getEstado(), e.getFSolicitud(), e.getCedulaProfesional(), doctor, e.getFRealizacion(),
                 e.getFDisponible(), e.getFLimite(), e.getFEntrega(), e.getFDestruccion(), e.getFolio());
     }

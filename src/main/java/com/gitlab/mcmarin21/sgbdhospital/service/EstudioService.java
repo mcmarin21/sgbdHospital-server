@@ -4,7 +4,6 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Doctor;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Estudio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.DoctorRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EstudioRepository;
-import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.UsuarioRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EstudioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
@@ -39,7 +38,6 @@ public class EstudioService {
     static final char DESTRUIDO = 'D';
 
     private final EstudioRepository estudioRepository;
-    private final PacienteRepository pacienteRepository;
     private final DoctorRepository doctorRepository;
     private final UsuarioRepository usuarioRepository;
     private final NotificacionService notificacionService;
@@ -57,9 +55,7 @@ public class EstudioService {
     @Transactional(readOnly = true)
     public List<EstudioResponse> delPaciente(String curp) {
         String c = curp.trim().toUpperCase();
-        if (!pacienteRepository.existsById(c)) {
-            throw new RecursoNoEncontradoException("No existe el paciente con CURP " + c);
-        }
+        // Por CURP: también personas sin registro (vacunas y estudios no exigen ser paciente)
         return estudioRepository.delPaciente(c).stream().map(EstudioResponse::de).toList();
     }
 

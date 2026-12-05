@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ClienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ServicioCajaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.TiqueResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.TiqueResumenResponse;
@@ -31,6 +32,12 @@ public class CajaController {
         return cajaService.servicios();
     }
 
+    /** Datos de una persona por CURP para llenar el cobro (paciente registrado o compra anterior). */
+    @GetMapping("/cliente/{curp}")
+    public ClienteResponse cliente(@PathVariable String curp) {
+        return cajaService.cliente(curp);
+    }
+
     /** Vacunas que se pueden aplicar, con dosis disponibles y costo total (vacuna + aplicación). */
     @GetMapping("/vacuna")
     public List<VacunaCajaResponse> vacunas() {
@@ -38,8 +45,8 @@ public class CajaController {
     }
 
     /**
-     * Cobra productos y servicios y devuelve el tique. Una vacuna exige cliente.curp de un paciente registrado; su
-     * aplicación se agrega y se registra sola.
+     * Cobra productos y servicios y devuelve el tique. Vacunas y estudios piden cliente.curp (la persona no tiene que
+     * ser paciente); la aplicación de una vacuna se agrega sola.
      */
     @PostMapping(path = "/venta", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)

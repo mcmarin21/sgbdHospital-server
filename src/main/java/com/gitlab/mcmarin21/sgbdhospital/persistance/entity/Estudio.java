@@ -8,7 +8,10 @@ import lombok.Setter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** Estudio de un paciente (reglas 1.1.6.4): P por realizar, R listo para recoger, E entregado, D destruido. */
+/**
+ * Estudio de una persona (reglas 1.1.6.4): P por realizar, R listo para recoger, E entregado, D destruido. La persona
+ * se identifica por CURP y no tiene que ser paciente registrado (su nombre está en el renglón de venta).
+ */
 @NoArgsConstructor
 @Getter
 @Setter
@@ -20,9 +23,12 @@ public class Estudio {
     @Column(name = "id_estudio", nullable = false)
     private Integer id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "curp", nullable = false)
-    private Paciente curp;
+    @Column(name = "curp", nullable = false, length = 18)
+    private String curp;
+
+    /** Para avisar que los resultados están listos: el del paciente registrado o el que dio la persona. */
+    @Column(name = "correo", length = 100)
+    private String correo;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "id_servicio", nullable = false)

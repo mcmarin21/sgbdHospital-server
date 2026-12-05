@@ -26,11 +26,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Caja (RF 1.2.5 a 1.2.7, reglas 1.1.5 a 1.1.7): la recepción cobra productos de la farmacia y servicios al público
- * general (vacunas y estudios solo a pacientes registrados), y cada cobro genera un tique.
+ * general, y cada cobro genera un tique. Vacunas y estudios piden la CURP de la persona (no tiene que ser paciente).
  */
 @Service
 @RequiredArgsConstructor
@@ -38,10 +39,10 @@ public class CajaService {
 
     static final String TIPO_VACUNA = "Vacuna";
     static final String TIPO_SERVICIO_VACUNACION = "Vacunación";
-    /** Productos que se cobran en caja; las vacunas se aplican al cobrarlas (solo a pacientes registrados). */
+    /** Productos que se cobran en caja; las vacunas se aplican al cobrarlas (con la CURP de la persona). */
     static final Set<String> TIPOS_PRODUCTO_VENDIBLES = Set.of("Medicamento", "Insumo", TIPO_VACUNA);
     static final String TIPO_SERVICIO_ESTUDIO = "Estudio";
-    /** Servicios que se cobran sueltos en caja; los estudios solo a pacientes registrados (reglas 1.2.5). */
+    /** Servicios que se cobran sueltos en caja; los estudios piden la CURP de la persona (reglas 1.2.5). */
     static final Set<String> TIPOS_SERVICIO_COBRABLES = Set.of("Curación", "Inyección", TIPO_SERVICIO_ESTUDIO);
 
     private final ProductoRepository productoRepository;
@@ -128,11 +129,9 @@ public class CajaService {
         });
 
         ClienteRequest cliente = limpiar(req.cliente());
-        Paciente paciente = null;
         if (!vacunas.isEmpty() || !estudios.isEmpty()) {
-            // Vacunas y estudios solo para pacientes registrados; el cliente es ese paciente
-            paciente = pacienteRegistrado(cliente);
-            cliente = cliente(paciente);
+            // Vacunas y estudios: basta la CURP; los demás datos salen del paciente o de una compra anterior
+            cliente = completarPorCurp(cliente);
         }
         if (!vacunas.isEmpty()) {
             aCobrar.merge(servicioAplicacion(), vacunas.size(), Integer::sum);
@@ -169,7 +168,7 @@ public class CajaService {
 
         for (Producto vacuna : vacunas) {
             AplicacionVacuna a = new AplicacionVacuna();
-            a.setCurp(paciente);
+            a.setCurp(cliente.curp());
             a.setIdLote(loteProductoRepository.getReferenceById(loteDeVacuna.get(vacuna)));
             a.setIdVenta(ventaDeVacuna.get(vacuna));
             a.setFAplicacion(ahora);
@@ -179,7 +178,8 @@ public class CajaService {
         aplicacionVacunaRepository.flush();
         for (Servicio s : estudios) {
             Estudio e = new Estudio();
-            e.setCurp(paciente);
+            e.setCurp(cliente.curp());
+            e.setCorreo(cliente.correo());
             e.setIdServicio(s);
             e.setIdVenta(ventaDeEstudio.get(s));
             e.setEstado('P');
@@ -236,24 +236,58 @@ public class CajaService {
         return TIPO_SERVICIO_ESTUDIO.equals(s.getIdTipoServicio().getTipoServicio());
     }
 
-    /** Vacunas y estudios exigen la CURP de un paciente registrado y sin baja. */
-    private Paciente pacienteRegistrado(ClienteRequest cliente) {
-        if (cliente == null || cliente.curp() == null) {
-            throw new OperacionNoPermitidaException(
-                    "Las vacunas y los estudios solo se ofrecen a pacientes registrados: falta la CURP");
-        }
-        Paciente p = pacienteRepository.findById(cliente.curp())
-                .orElseThrow(() -> new RecursoNoEncontradoException("No hay un paciente registrado con la CURP "
-                        + cliente.curp() + "; las vacunas y los estudios solo se ofrecen a pacientes registrados"));
-        if (p.getFBaja() != null) {
-            throw new OperacionNoPermitidaException("El paciente " + p.getCurp() + " está dado de baja");
-        }
-        return p;
+    /**
+     * Datos de una persona por su CURP, para llenar el cobro: si es paciente registrado, los de su registro; si no, los
+     * de su última compra con esa CURP.
+     */
+    @Transactional(readOnly = true)
+    public ClienteResponse cliente(String curp) {
+        String c = curp.trim().toUpperCase();
+        return pacienteRepository.findById(c).map(CajaService::delPaciente)
+                .or(() -> ventaRepository.findFirstByCurpOrderByIdDesc(c).map(CajaService::deVenta))
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay datos de la CURP " + c
+                        + ": no es paciente ni ha comprado antes; captura sus datos"));
     }
 
-    private static ClienteRequest cliente(Paciente p) {
+    /**
+     * Vacunas y estudios piden la CURP de la persona; no tiene que ser paciente registrado. Si es paciente, sus datos
+     * salen del registro. Si no, lo capturado se completa con su última compra con esa CURP, y deben quedar nombre,
+     * apellido paterno y teléfono.
+     */
+    private ClienteRequest completarPorCurp(ClienteRequest c) {
+        if (c == null || c.curp() == null) {
+            throw new OperacionNoPermitidaException("Las vacunas y los estudios requieren la CURP de la persona");
+        }
+        Optional<Paciente> paciente = pacienteRepository.findById(c.curp());
+        if (paciente.isPresent()) {
+            ClienteResponse p = delPaciente(paciente.get());
+            return new ClienteRequest(p.nombre(), p.apePat(), p.apeMat(), p.telefono(), p.curp(), p.correo());
+        }
+        ClienteResponse anterior = ventaRepository.findFirstByCurpOrderByIdDesc(c.curp()).map(CajaService::deVenta)
+                .orElse(null);
+        ClienteRequest completo = anterior == null ? c : new ClienteRequest(
+                primero(c.nombre(), anterior.nombre()), primero(c.apePat(), anterior.apePat()),
+                primero(c.apeMat(), anterior.apeMat()), primero(c.telefono(), anterior.telefono()), c.curp(), c.correo());
+        if (completo.nombre() == null || completo.apePat() == null || completo.telefono() == null) {
+            throw new OperacionNoPermitidaException("La CURP " + c.curp() + " no es de un paciente registrado: "
+                    + "captura nombre, apellido paterno y teléfono de la persona");
+        }
+        return completo;
+    }
+
+    private static ClienteResponse delPaciente(Paciente p) {
         Usuario u = p.getIdUsuario();
-        return new ClienteRequest(u.getNombre(), u.getApePat(), u.getApeMat(), p.getTelefono(), p.getCurp());
+        return new ClienteResponse(p.getCurp(), u.getNombre(), u.getApePat(), u.getApeMat(), p.getTelefono(),
+                p.getCorreo(), true);
+    }
+
+    private static ClienteResponse deVenta(Venta v) {
+        return new ClienteResponse(v.getCurp(), v.getNombre(), v.getApePat(), v.getApeMat(), v.getTelCliente(),
+                null, false);
+    }
+
+    private static String primero(String capturado, String anterior) {
+        return capturado != null ? capturado : anterior;
     }
 
     private Servicio servicioCobrable(Integer id) {
@@ -299,9 +333,9 @@ public class CajaService {
         }
         String curp = texto(c.curp());
         ClienteRequest limpio = new ClienteRequest(texto(c.nombre()), texto(c.apePat()), texto(c.apeMat()),
-                texto(c.telefono()), curp == null ? null : curp.toUpperCase());
+                texto(c.telefono()), curp == null ? null : curp.toUpperCase(), texto(c.correo()));
         boolean vacio = limpio.nombre() == null && limpio.apePat() == null && limpio.apeMat() == null
-                && limpio.telefono() == null && limpio.curp() == null;
+                && limpio.telefono() == null && limpio.curp() == null && limpio.correo() == null;
         return vacio ? null : limpio;
     }
 

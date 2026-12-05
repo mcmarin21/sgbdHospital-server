@@ -13,7 +13,8 @@ import java.util.Optional;
 public interface EstudioRepository extends JpaRepository<Estudio, Integer> {
 
     String COLUMNAS = """
-            SELECT id_estudio AS idEstudio, curp, paciente, correo, id_servicio AS idServicio, estudio,
+            SELECT id_estudio AS idEstudio, curp, persona, paciente_registrado AS pacienteRegistrado, telefono,
+                   correo, id_servicio AS idServicio, estudio,
                    id_estado AS idEstado, estado, f_solicitud AS fSolicitud, cedula_profesional AS cedulaProfesional,
                    doctor, f_realizacion AS fRealizacion, f_disponible AS fDisponible, f_limite AS fLimite,
                    f_entrega AS fEntrega, f_destruccion AS fDestruccion, folio
@@ -46,7 +47,11 @@ public interface EstudioRepository extends JpaRepository<Estudio, Integer> {
 
         String getCurp();
 
-        String getPaciente();
+        String getPersona();
+
+        Boolean getPacienteRegistrado();
+
+        String getTelefono();
 
         String getCorreo();
 
