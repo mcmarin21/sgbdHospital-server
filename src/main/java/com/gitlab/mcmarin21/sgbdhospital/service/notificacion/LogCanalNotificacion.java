@@ -1,11 +1,9 @@
 package com.gitlab.mcmarin21.sgbdhospital.service.notificacion;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
-/** Canal provisional: escribe en el log el correo que se enviaría. */
+/** Canal sin envío real: escribe en el log el correo que se enviaría (cuando no hay RESEND_API_KEY). */
 @Slf4j
-@Component
 public class LogCanalNotificacion implements CanalNotificacion {
 
     @Override

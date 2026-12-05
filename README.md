@@ -25,19 +25,27 @@ src/main/java/.../
 ## Cómo levantarlo
 
 1. Crea o actualiza la BD con los scripts de `sgbdHospital-bd` (ver su README).
-2. Define las variables de entorno de la conexión:
+2. Define las variables de entorno de la conexión y del correo:
 
    | Variable | Para qué |
    |---|---|
    | `DB_USERNAME` | Usuario de SQL Server |
    | `DB_PASSWORD` | Contraseña de ese usuario |
    | `DB_URL` | Opcional. Por defecto `jdbc:sqlserver://localhost:1433;databaseName=Hospital;Encrypt=False;TrustServerCertificate=True` |
+   | `RESEND_API_KEY` | Llave de [Resend](https://resend.com) para mandar los correos a pacientes. Sin ella los correos solo se escriben en el log. Pídela al equipo; no la subas al repo |
+   | `CORREO_REMITENTE` | Opcional. Por defecto `Hospital <onboarding@resend.dev>` |
 
    En Windows (una vez, y luego reabre la terminal o IntelliJ):
    ```
    setx DB_USERNAME "sa"
    setx DB_PASSWORD "tu_contraseña"
+   setx RESEND_API_KEY "la_llave_del_equipo"
    ```
+
+   Con el remitente de prueba `onboarding@resend.dev`, Resend solo entrega a la cuenta dueña de la llave; a los demás
+   correos lo rechaza y el servidor lo deja anotado en el log sin fallar la operación. Para mandar a cualquier paciente
+   hay que verificar un dominio propio en Resend y ponerlo en `CORREO_REMITENTE` (p. ej. `Hospital <avisos@midominio.com>`).
+   Ojo: los datos de prueba de `Llenado.sql` traen correos que parecen reales.
    En IntelliJ también se pueden poner en *Run → Edit Configurations → Environment variables*.
 3. Arranca con `./mvnw spring-boot:run` (o desde IntelliJ). El servidor queda en `http://localhost:8080`.
 

@@ -1,9 +1,8 @@
 package com.gitlab.mcmarin21.sgbdhospital.service.notificacion;
 
 /**
- * Por dónde salen los avisos al paciente. Hoy solo existe {@link LogCanalNotificacion};
- * para mandar correos reales basta con otra implementación (p. ej. con spring-boot-starter-mail)
- * sin tocar los servicios que generan los avisos.
+ * Por dónde salen los avisos al paciente: {@link ResendCanalNotificacion} (correo real) o
+ * {@link LogCanalNotificacion} (solo log). CorreoConfig elige según haya RESEND_API_KEY.
  */
 public interface CanalNotificacion {
 
