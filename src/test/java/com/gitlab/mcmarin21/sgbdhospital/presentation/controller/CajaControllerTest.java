@@ -111,6 +111,24 @@ class CajaControllerTest {
                 .andExpect(jsonPath("$.errores", hasKey("cliente.curp")));
     }
 
+    @Test
+    void unPacienteNoVeLasVacunasDeOtro() throws Exception {
+        mvc.perform(get("/v1/paciente/OTRO900101HDFXXX01/vacuna").header("Authorization", token(Perfil.PACIENTE)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sinSesionNoSeVenLasVacunas() throws Exception {
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01/vacuna"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void laAdministracionNoVeElCatalogoDeVacunasDeCaja() throws Exception {
+        mvc.perform(get("/v1/caja/vacuna").header("Authorization", token(Perfil.ADMINISTRADOR)))
+                .andExpect(status().isForbidden());
+    }
+
     private String curacion() {
         return "{\"conceptos\": [{\"idServicio\": 1, \"cantidad\": 1}]}";
     }

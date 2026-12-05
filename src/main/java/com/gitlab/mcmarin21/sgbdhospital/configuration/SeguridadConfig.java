@@ -78,6 +78,7 @@ public class SeguridadConfig {
                         .requestMatchers("/v1/admin/**").hasRole(ADMINISTRADOR)
                         // Historial médico y bitácoras (RF 1.2.9 a 1.2.11)
                         .requestMatchers("/v1/paciente/*/historial-medico").hasRole(DOCTOR)
+                        .requestMatchers(HttpMethod.GET, "/v1/paciente/*/vacuna").hasAnyRole(PACIENTE, RECEPCIONISTA, ADMINISTRADOR, DOCTOR)
                         .requestMatchers(HttpMethod.GET, "/v1/bitacora/estatus-cita").hasRole(ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/v1/bitacora/historial-cita").hasAnyRole(DOCTOR, ADMINISTRADOR)
                         // Pacientes

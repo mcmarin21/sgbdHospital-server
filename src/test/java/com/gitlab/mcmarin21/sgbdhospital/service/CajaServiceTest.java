@@ -7,6 +7,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ConceptoVentaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.TiqueResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.VentaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
+import com.gitlab.mcmarin21.sgbdhospital.service.exception.RecursoNoEncontradoException;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Perfil;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,12 +47,17 @@ class CajaServiceTest {
     @Mock RecepcionistaRepository recepcionistaRepository;
     @Mock TiqueRepository tiqueRepository;
     @Mock VentaRepository ventaRepository;
+    @Mock PacienteRepository pacienteRepository;
+    @Mock AplicacionVacunaRepository aplicacionVacunaRepository;
+    @Mock UsuarioRepository usuarioRepository;
     @InjectMocks CajaService service;
 
     private Producto paracetamol;
     private Producto vacuna;
     private Servicio curacion;
     private Servicio rayosX;
+    private Servicio aplicacion;
+    private Paciente maria;
     private Recepcionista recepcionista;
 
     @BeforeEach
@@ -60,6 +66,8 @@ class CajaServiceTest {
         vacuna = producto(14, "Vacuna influenza", "Vacuna", "350.00");
         curacion = servicio(2, "Curación", "Curación", "150.00");
         rayosX = servicio(8, "Rayos X", "Estudio", "500.00");
+        aplicacion = servicio(1, "Aplicación de vacuna", "Vacunación", "50.00");
+        maria = paciente("GOLM900515MDFNPR05", null);
         recepcionista = new Recepcionista();
         recepcionista.setId(1);
         recepcionista.setVentanilla(1);
@@ -68,6 +76,22 @@ class CajaServiceTest {
         when(productoRepository.findById(14)).thenReturn(Optional.of(vacuna));
         when(servicioRepository.findById(2)).thenReturn(Optional.of(curacion));
         when(servicioRepository.findById(8)).thenReturn(Optional.of(rayosX));
+        when(servicioRepository.findById(1)).thenReturn(Optional.of(aplicacion));
+        when(servicioRepository.findFirstByIdTipoServicio_TipoServicioOrderById("Vacunación"))
+                .thenReturn(Optional.of(aplicacion));
+        when(pacienteRepository.findById("GOLM900515MDFNPR05")).thenReturn(Optional.of(maria));
+        when(loteProductoRepository.disponibleParaVenta(eq(14), any())).thenReturn(19);
+        when(loteProductoRepository.descontar(eq(14), eq(1), any())).thenReturn(List.of(loteUsado(15)));
+        when(loteProductoRepository.getReferenceById(anyInt())).thenAnswer(inv -> {
+            LoteProducto l = new LoteProducto();
+            l.setId(inv.getArgument(0));
+            return l;
+        });
+        when(usuarioRepository.getReferenceById(anyInt())).thenAnswer(inv -> {
+            Usuario u = new Usuario();
+            u.setId(inv.getArgument(0));
+            return u;
+        });
         when(recepcionistaRepository.findByIdEmpleado_Id(ID_EMPLEADO)).thenReturn(Optional.of(recepcionista));
         when(loteProductoRepository.disponibleParaVenta(eq(1), any())).thenReturn(10);
         when(ventaRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
@@ -138,13 +162,97 @@ class CajaServiceTest {
         verify(loteProductoRepository, never()).descontar(any(), any(), any());
     }
 
-    @Test
-    void lasVacunasNoSeVendenEnCaja() {
-        when(loteProductoRepository.disponibleParaVenta(eq(14), any())).thenReturn(20);
+    // ---------- Vacunas (5d) ----------
 
+    @Test
+    void laVacunaSeCobraConSuAplicacionYQuedaRegistrada() {
+        List<Venta> guardadas = capturarVentas();
+        ArgumentCaptor<AplicacionVacuna> registro = ArgumentCaptor.forClass(AplicacionVacuna.class);
+
+        service.cobrar(venta(curp("GOLM900515MDFNPR05"), producto(14, 1)), RECEPCION);
+
+        assertThat(guardadas).hasSize(2);
+        assertThat(guardadas.get(0).getIdProducto()).isSameAs(vacuna);
+        assertThat(guardadas.get(0).getSubtotal()).isEqualByComparingTo("350.00");
+        assertThat(guardadas.get(1).getIdServicio()).isSameAs(aplicacion);
+        assertThat(guardadas.get(1).getSubtotal()).isEqualByComparingTo("50.00");
+        verify(aplicacionVacunaRepository).save(registro.capture());
+        AplicacionVacuna a = registro.getValue();
+        assertThat(a.getCurp()).isSameAs(maria);
+        assertThat(a.getIdLote().getId()).isEqualTo(15);
+        assertThat(a.getIdVenta()).isSameAs(guardadas.get(0));
+        assertThat(a.getIdUsuario().getId()).isEqualTo(ID_USUARIO);
+        assertThat(a.getFAplicacion()).isNotNull();
+    }
+
+    @Test
+    void elClienteDeUnaVacunaEsElPacienteRegistrado() {
+        List<Venta> guardadas = capturarVentas();
+        ClienteRequest otroNombre = new ClienteRequest("Otro", "Nombre", null, null, "golm900515mdfnpr05");
+
+        service.cobrar(venta(otroNombre, producto(14, 1), producto(1, 1)), RECEPCION);
+
+        assertThat(guardadas).allSatisfy(v -> {
+            assertThat(v.getNombre()).isEqualTo("María Fernanda");
+            assertThat(v.getTelCliente()).isEqualTo("5512345678");
+        });
+    }
+
+    @Test
+    void unaVacunaSinCurpSeRechaza() {
         assertThatThrownBy(() -> service.cobrar(venta(null, producto(14, 1)), RECEPCION))
                 .isInstanceOf(OperacionNoPermitidaException.class)
-                .hasMessageContaining("vacuna");
+                .hasMessageContaining("pacientes registrados");
+        verify(loteProductoRepository, never()).descontar(any(), any(), any());
+    }
+
+    @Test
+    void unaVacunaParaQuienNoEsPacienteSeRechaza() {
+        assertThatThrownBy(() -> service.cobrar(venta(curp("XXXX000000HDFXXX00"), producto(14, 1)), RECEPCION))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verify(loteProductoRepository, never()).descontar(any(), any(), any());
+    }
+
+    @Test
+    void unaVacunaParaUnPacienteDadoDeBajaSeRechaza() {
+        when(pacienteRepository.findById("BAJA900101HDFXXX01"))
+                .thenReturn(Optional.of(paciente("BAJA900101HDFXXX01", java.time.LocalDate.now().minusDays(3))));
+
+        assertThatThrownBy(() -> service.cobrar(venta(curp("BAJA900101HDFXXX01"), producto(14, 1)), RECEPCION))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("baja");
+    }
+
+    @Test
+    void masDeUnaDosisDeLaMismaVacunaSeRechaza() {
+        assertThatThrownBy(() -> service.cobrar(venta(curp("GOLM900515MDFNPR05"), producto(14, 1), producto(14, 1)),
+                RECEPCION))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("una dosis");
+    }
+
+    @Test
+    void laAplicacionDeVacunaSolaNoSeCobra() {
+        assertThatThrownBy(() -> service.cobrar(venta(null, servicio(1, 1)), RECEPCION))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("al cobrar la vacuna");
+    }
+
+    @Test
+    void sinVacunasNoSeRegistraAplicacion() {
+        service.cobrar(venta(null, producto(1, 1)), RECEPCION);
+
+        verify(aplicacionVacunaRepository, never()).save(any());
+    }
+
+    @Test
+    void elCostoTotalDeUnaVacunaIncluyeLaAplicacion() {
+        when(productoRepository.findByIdTipoProducto_TipoProductoOrderByNombre("Vacuna")).thenReturn(List.of(vacuna));
+
+        assertThat(service.vacunas()).singleElement().satisfies(v -> {
+            assertThat(v.costoTotal()).isEqualByComparingTo("400.00");
+            assertThat(v.disponibles()).isEqualTo(19);
+        });
     }
 
     @Test
@@ -229,6 +337,32 @@ class CajaServiceTest {
             return v;
         });
         return guardadas;
+    }
+
+    private static ClienteRequest curp(String curp) {
+        return new ClienteRequest(null, null, null, null, curp);
+    }
+
+    private static Paciente paciente(String curp, java.time.LocalDate baja) {
+        Usuario u = new Usuario();
+        u.setNombre("María Fernanda");
+        u.setApePat("González");
+        u.setApeMat("López");
+        Paciente p = new Paciente();
+        p.setCurp(curp);
+        p.setIdUsuario(u);
+        p.setTelefono("5512345678");
+        p.setFBaja(baja);
+        return p;
+    }
+
+    private static LoteProductoRepository.LoteUsado loteUsado(int idLote) {
+        return new LoteProductoRepository.LoteUsado() {
+            public Integer getIdLote() { return idLote; }
+            public String getLote() { return "FLU-2604"; }
+            public java.time.LocalDate getFCaducidad() { return java.time.LocalDate.now().plusMonths(4); }
+            public Integer getCantidad() { return 1; }
+        };
     }
 
     private static VentaRequest venta(ClienteRequest cliente, ConceptoVentaRequest... conceptos) {

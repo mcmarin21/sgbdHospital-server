@@ -1,9 +1,12 @@
 package com.gitlab.mcmarin21.sgbdhospital.service;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.AplicacionVacuna;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Producto;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Recepcionista;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Servicio;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Tique;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Venta;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.*;
@@ -26,14 +29,16 @@ import java.util.Set;
 
 /**
  * Caja (RF 1.2.5 a 1.2.7, reglas 1.1.5 a 1.1.7): la recepción cobra productos de la farmacia y servicios al público
- * general, y cada cobro genera un tique. Vacunas y estudios se cobran en sus propios módulos.
+ * general (vacunas solo a pacientes registrados), y cada cobro genera un tique. Los estudios van aparte.
  */
 @Service
 @RequiredArgsConstructor
 public class CajaService {
 
-    /** Productos de la farmacia que se venden en caja; las vacunas se cobran al aplicarlas. */
-    static final Set<String> TIPOS_PRODUCTO_VENDIBLES = Set.of("Medicamento", "Insumo");
+    static final String TIPO_VACUNA = "Vacuna";
+    static final String TIPO_SERVICIO_VACUNACION = "Vacunación";
+    /** Productos que se cobran en caja; las vacunas se aplican al cobrarlas (solo a pacientes registrados). */
+    static final Set<String> TIPOS_PRODUCTO_VENDIBLES = Set.of("Medicamento", "Insumo", TIPO_VACUNA);
     /** Servicios que se cobran en caja sin más registro (reglas 1.2.5). */
     static final Set<String> TIPOS_SERVICIO_COBRABLES = Set.of("Curación", "Inyección");
 
@@ -43,6 +48,9 @@ public class CajaService {
     private final RecepcionistaRepository recepcionistaRepository;
     private final TiqueRepository tiqueRepository;
     private final VentaRepository ventaRepository;
+    private final PacienteRepository pacienteRepository;
+    private final AplicacionVacunaRepository aplicacionVacunaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     @Transactional(readOnly = true)
     public List<ServicioCajaResponse> servicios() {
@@ -52,9 +60,21 @@ public class CajaService {
                 .toList();
     }
 
+    /** Vacunas con dosis sin caducar, precio y costo total con la aplicación (reglas 1.1.6.1). */
+    @Transactional(readOnly = true)
+    public List<VacunaCajaResponse> vacunas() {
+        BigDecimal aplicacion = servicioAplicacion().getPrecio();
+        LocalDate hoy = LocalDate.now();
+        return productoRepository.findByIdTipoProducto_TipoProductoOrderByNombre(TIPO_VACUNA).stream()
+                .map(p -> new VacunaCajaResponse(p.getId(), p.getNombre(), p.getPrecio(), aplicacion,
+                        p.getPrecio().add(aplicacion), loteProductoRepository.disponibleParaVenta(p.getId(), hoy)))
+                .toList();
+    }
+
     /**
      * Cobra los conceptos y genera el tique. Los precios salen del catálogo; los productos se dan de baja por venta
-     * de sus lotes no caducados. Si algo falla no se cobra nada.
+     * de sus lotes no caducados. Cada vacuna lleva su servicio de aplicación y queda registrada en el historial del
+     * paciente (reglas 1.1.6.1). Si algo falla no se cobra nada.
      */
     @Transactional
     public TiqueResponse cobrar(VentaRequest req, Sesion sesion) {
@@ -75,8 +95,15 @@ public class CajaService {
         // Validar todo antes de tocar el inventario
         LocalDate hoy = LocalDate.now();
         Map<Producto, Integer> aVender = new LinkedHashMap<>();
+        List<Producto> vacunas = new ArrayList<>();
         productos.forEach((clave, cantidad) -> {
-            Producto p = productoVendible(clave);
+            Producto p = producto(clave);
+            if (esVacuna(p)) {
+                if (cantidad > 1) {
+                    throw new OperacionNoPermitidaException("Se aplica una dosis de " + p.getNombre() + " por cobro");
+                }
+                vacunas.add(p);
+            }
             int disponible = loteProductoRepository.disponibleParaVenta(clave, hoy);
             if (cantidad > disponible) {
                 throw new OperacionNoPermitidaException("No hay existencias suficientes de " + p.getNombre()
@@ -88,18 +115,48 @@ public class CajaService {
         servicios.forEach((id, cantidad) -> aCobrar.put(servicioCobrable(id), cantidad));
 
         ClienteRequest cliente = limpiar(req.cliente());
+        Paciente paciente = null;
+        if (!vacunas.isEmpty()) {
+            // Las vacunas solo se aplican a pacientes registrados; el cliente es ese paciente
+            paciente = pacienteVacunable(cliente);
+            cliente = cliente(paciente);
+            aCobrar.merge(servicioAplicacion(), vacunas.size(), Integer::sum);
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
         List<Venta> ventas = new ArrayList<>();
-        aVender.forEach((p, cantidad) -> {
-            descontar(p, cantidad, sesion.idUsuario());
-            ventas.add(venta(cliente, p, null, p.getPrecio(), cantidad));
-        });
-        aCobrar.forEach((s, cantidad) -> ventas.add(venta(cliente, null, s, s.getPrecio(), cantidad)));
+        Map<Producto, Integer> loteDeVacuna = new LinkedHashMap<>();
+        Map<Producto, Venta> ventaDeVacuna = new LinkedHashMap<>();
+        for (Map.Entry<Producto, Integer> e : aVender.entrySet()) {
+            Producto p = e.getKey();
+            List<LoteProductoRepository.LoteUsado> lotes = descontar(p, e.getValue(), sesion.idUsuario());
+            Venta v = venta(cliente, p, null, p.getPrecio(), e.getValue());
+            ventas.add(v);
+            if (esVacuna(p)) {
+                loteDeVacuna.put(p, lotes.getFirst().getIdLote());
+                ventaDeVacuna.put(p, v);
+            }
+        }
+        for (Map.Entry<Servicio, Integer> e : aCobrar.entrySet()) {
+            ventas.add(venta(cliente, null, e.getKey(), e.getKey().getPrecio(), e.getValue()));
+        }
 
         Tique tique = new Tique();
         tique.setIdRecepcionista(recepcionista);
-        tique.setFecha(LocalDateTime.now());
+        tique.setFecha(ahora);
         tique.getVentas().addAll(ventaRepository.saveAll(ventas));
         tique = tiqueRepository.saveAndFlush(tique);
+
+        for (Producto vacuna : vacunas) {
+            AplicacionVacuna a = new AplicacionVacuna();
+            a.setCurp(paciente);
+            a.setIdLote(loteProductoRepository.getReferenceById(loteDeVacuna.get(vacuna)));
+            a.setIdVenta(ventaDeVacuna.get(vacuna));
+            a.setFAplicacion(ahora);
+            a.setIdUsuario(usuarioRepository.getReferenceById(sesion.idUsuario()));
+            aplicacionVacunaRepository.save(a);
+        }
+        aplicacionVacunaRepository.flush();
         return tique(tique.getId());
     }
 
@@ -126,15 +183,42 @@ public class CajaService {
 
     // ---------- Apoyo ----------
 
-    private Producto productoVendible(Integer clave) {
+    private Producto producto(Integer clave) {
         Producto p = productoRepository.findById(clave)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el producto " + clave));
         String tipo = p.getIdTipoProducto().getTipoProducto();
         if (!TIPOS_PRODUCTO_VENDIBLES.contains(tipo)) {
-            throw new OperacionNoPermitidaException(p.getNombre() + " es " + tipo.toLowerCase()
-                    + "; las vacunas se cobran al registrar su aplicación");
+            throw new OperacionNoPermitidaException(p.getNombre() + " (" + tipo.toLowerCase() + ") no se vende en caja");
         }
         return p;
+    }
+
+    private static boolean esVacuna(Producto p) {
+        return TIPO_VACUNA.equals(p.getIdTipoProducto().getTipoProducto());
+    }
+
+    private Servicio servicioAplicacion() {
+        return servicioRepository.findFirstByIdTipoServicio_TipoServicioOrderById(TIPO_SERVICIO_VACUNACION)
+                .orElseThrow(() -> new IllegalStateException("Falta el servicio de aplicación de vacuna en el catálogo"));
+    }
+
+    /** La vacuna exige la CURP de un paciente registrado y sin baja. */
+    private Paciente pacienteVacunable(ClienteRequest cliente) {
+        if (cliente == null || cliente.curp() == null) {
+            throw new OperacionNoPermitidaException("Las vacunas solo se aplican a pacientes registrados: falta la CURP");
+        }
+        Paciente p = pacienteRepository.findById(cliente.curp())
+                .orElseThrow(() -> new RecursoNoEncontradoException("No hay un paciente registrado con la CURP "
+                        + cliente.curp() + "; las vacunas solo se aplican a pacientes registrados"));
+        if (p.getFBaja() != null) {
+            throw new OperacionNoPermitidaException("El paciente " + p.getCurp() + " está dado de baja");
+        }
+        return p;
+    }
+
+    private static ClienteRequest cliente(Paciente p) {
+        Usuario u = p.getIdUsuario();
+        return new ClienteRequest(u.getNombre(), u.getApePat(), u.getApeMat(), p.getTelefono(), p.getCurp());
     }
 
     private Servicio servicioCobrable(Integer id) {
@@ -142,14 +226,15 @@ public class CajaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el servicio " + id));
         if (!TIPOS_SERVICIO_COBRABLES.contains(s.getIdTipoServicio().getTipoServicio())) {
             throw new OperacionNoPermitidaException(s.getNombre()
-                    + " no se cobra en caja; solo curaciones e inyecciones");
+                    + " no se cobra suelto en caja: solo curaciones e inyecciones (la aplicación de vacuna se agrega"
+                    + " sola al cobrar la vacuna)");
         }
         return s;
     }
 
-    private void descontar(Producto p, int cantidad, Integer idUsuario) {
+    private List<LoteProductoRepository.LoteUsado> descontar(Producto p, int cantidad, Integer idUsuario) {
         try {
-            loteProductoRepository.descontar(p.getId(), cantidad, idUsuario);
+            return loteProductoRepository.descontar(p.getId(), cantidad, idUsuario);
         } catch (DataAccessException e) {
             // Otra venta tomó las piezas entre la validación y el descuento (el procedimiento ya deshizo todo)
             throw new OperacionNoPermitidaException("No hay existencias suficientes de " + p.getNombre());
