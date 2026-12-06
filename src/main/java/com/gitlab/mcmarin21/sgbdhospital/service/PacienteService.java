@@ -105,8 +105,6 @@ public class PacienteService {
         paciente.setIdMotivoBaja(null);
         paciente = pacienteRepository.save(paciente);
 
-        reemplazarAlergias(paciente, req.alergias() == null ? List.of() : req.alergias());
-        reemplazarEnfermedades(paciente, req.enfermedadesCronicas() == null ? List.of() : req.enfermedadesCronicas());
         return respuesta(paciente);
     }
 
