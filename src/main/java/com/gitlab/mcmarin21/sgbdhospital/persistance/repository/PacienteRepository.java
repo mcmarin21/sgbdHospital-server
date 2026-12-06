@@ -8,13 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 public interface PacienteRepository extends JpaRepository<Paciente, String> {
-
-    Optional<Paciente> findByCorreoIgnoreCase(String correo);
-
-    boolean existsByCorreoIgnoreCase(String correo);
 
     /** Corrige la CURP (llave primaria); las citas, alergias, enfermedades e historial cambian por ON UPDATE CASCADE. */
     @Modifying
@@ -49,8 +44,6 @@ public interface PacienteRepository extends JpaRepository<Paciente, String> {
 
         LocalDate getFBaja();
     }
-
-    boolean existsByCorreoIgnoreCaseAndCurpNot(String correo, String curp);
 
     @Query(value = """
             SELECT curp, correo, nombre_paciente AS nombrePaciente, tutor

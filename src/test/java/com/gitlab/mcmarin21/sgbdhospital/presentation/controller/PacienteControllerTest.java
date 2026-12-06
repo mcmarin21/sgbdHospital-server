@@ -223,16 +223,16 @@ class PacienteControllerTest {
     }
 
     @Test
-    void rechazaCorreoDeOtroPaciente() throws Exception {
+    void elCorreoSePuedeRepetirEntrePacientes() throws Exception {
+        // Un menor se registra con el correo de su papá, y el papá también puede registrarse con él
         registrar();
         String token = sesion();
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
-                        .content(REGISTRO.replace("ABCD010101HDFXXX01", "EFGH020202HDFXXX02")
-                                .replace("Juan@Correo.com", "otro@correo.com")))
+                        .content(REGISTRO.replace("ABCD010101HDFXXX01", "EFGH020202HDFXXX02")))
                 .andExpect(status().isCreated());
         mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"correo\":\"OTRO@correo.com\"}"))
-                .andExpect(status().isConflict());
+                        .content("{\"correo\":\"Juan@Correo.com\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test

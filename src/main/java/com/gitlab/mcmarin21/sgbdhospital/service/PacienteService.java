@@ -72,9 +72,7 @@ public class PacienteService {
             throw new OperacionNoPermitidaException(
                     "El paciente con CURP " + curp + " fue dado de baja por la administración y no puede volver a registrarse");
         }
-        if (pacienteRepository.existsByCorreoIgnoreCaseAndCurpNot(correo, curp)) {
-            throw new RecursoDuplicadoException("Ya existe un paciente con el correo " + correo);
-        }
+        // El correo se puede repetir: un menor usa el de su padre, madre o tutor (el login es con CURP)
         TipoSangre tipoSangre = tipoSangre(req.tipoSangre());
 
         boolean reactivacion = paciente != null;
@@ -139,11 +137,7 @@ public class PacienteService {
         String curp = paciente.getCurp();
 
         if (req.correo() != null) {
-            String correo = req.correo().trim().toLowerCase(Locale.ROOT);
-            if (pacienteRepository.existsByCorreoIgnoreCaseAndCurpNot(correo, curp)) {
-                throw new RecursoDuplicadoException("Ya existe un paciente con el correo " + correo);
-            }
-            paciente.setCorreo(correo);
+            paciente.setCorreo(req.correo().trim().toLowerCase(Locale.ROOT));
         }
         if (req.telefono() != null) {
             paciente.setTelefono(req.telefono());
