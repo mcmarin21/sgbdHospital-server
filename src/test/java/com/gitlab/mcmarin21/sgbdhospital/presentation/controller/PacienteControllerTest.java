@@ -1,10 +1,16 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Alergia;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.MotivoBaja;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoAlergia;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoEnfermedadc;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoSangre;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.MotivoBajaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoAlergiaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoEnfermedadcRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoSangreRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +26,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -66,6 +73,9 @@ class PacienteControllerTest {
     @Autowired TipoSangreRepository tipoSangreRepository;
     @Autowired PacienteRepository pacienteRepository;
     @Autowired MotivoBajaRepository motivoBajaRepository;
+    @Autowired AlergiaRepository alergiaRepository;
+    @Autowired TipoAlergiaRepository tipoAlergiaRepository;
+    @Autowired TipoEnfermedadcRepository tipoEnfermedadcRepository;
 
     @BeforeEach
     void datosCatalogo() {
@@ -78,6 +88,23 @@ class PacienteControllerTest {
             m.setMotivo(motivo);
             motivoBajaRepository.save(m);
         }
+        TipoAlergia medicamento = tipoAlergia("Medicamento");
+        tipoAlergia("Otra");
+        Alergia penicilina = new Alergia();
+        penicilina.setAlergia("Penicilina");
+        penicilina.setIdTipoAlergia(medicamento);
+        alergiaRepository.save(penicilina);
+        for (String tipo : List.of("Respiratoria", "Otra")) {
+            TipoEnfermedadc t = new TipoEnfermedadc();
+            t.setTipo(tipo);
+            tipoEnfermedadcRepository.save(t);
+        }
+    }
+
+    private TipoAlergia tipoAlergia(String tipo) {
+        TipoAlergia t = new TipoAlergia();
+        t.setTipo(tipo);
+        return tipoAlergiaRepository.save(t);
     }
 
     private void registrar() throws Exception {
@@ -252,6 +279,109 @@ class PacienteControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tutor").doesNotExist())
                 .andExpect(jsonPath("$.actualizacionPendiente").value(false));
+    }
+
+    // ---------- Agregar y quitar alergias y enfermedades una por una ----------
+
+    @Test
+    void agregaUnaAlergiaDelCatalogoPorNombre() throws Exception {
+        registrar();
+        long enCatalogo = alergiaRepository.count();
+
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"  penicilina \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Penicilina"))
+                .andExpect(jsonPath("$[0].tipo").value("Medicamento"));
+        org.assertj.core.api.Assertions.assertThat(alergiaRepository.count()).isEqualTo(enCatalogo);
+    }
+
+    @Test
+    void unaAlergiaNuevaSinTipoSeAgregaAlCatalogoComoOtra() throws Exception {
+        registrar();
+
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"polen de olivo\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Polen de olivo"))
+                .andExpect(jsonPath("$[0].tipo").value("Otra"));
+        mvc.perform(get("/v1/alergia"))
+                .andExpect(jsonPath("$[*].nombre", org.hamcrest.Matchers.hasItem("Polen de olivo")));
+    }
+
+    @Test
+    void agregarDosVecesLaMismaAlergiaNoLaRepite() throws Exception {
+        registrar();
+        String token = sesion();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Penicilina\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1));
+        }
+    }
+
+    @Test
+    void unTipoDeAlergiaInexistenteSeRechaza() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Látex\", \"tipo\": \"Planeta\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("Planeta")));
+    }
+
+    @Test
+    void unaAlergiaSinNombreSeRechaza() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores", hasKey("nombre")));
+    }
+
+    @Test
+    void quitaUnaAlergia() throws Exception {
+        registrar();
+        String token = sesion();
+        String json = mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Penicilina\"}"))
+                .andReturn().getResponse().getContentAsString();
+        Integer id = JsonPath.read(json, "$[0].id");
+
+        mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/alergia/" + id).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        // Quitar una que ya no tiene no falla
+        mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/alergia/" + id).header("Authorization", token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unPacienteNoAgregaAlergiasAOtro() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente/EFGH020202HDFXXX02/alergia").header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Penicilina\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void agregaYQuitaUnaEnfermedadCronicaNuevaConSuTipo() throws Exception {
+        registrar();
+        String token = sesion();
+        String json = mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/enfermedad-cronica").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"EPOC\", \"tipo\": \"respiratoria\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("EPOC"))
+                .andExpect(jsonPath("$[0].tipo").value("Respiratoria"))
+                .andReturn().getResponse().getContentAsString();
+        Integer id = JsonPath.read(json, "$[0].id");
+
+        mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/enfermedad-cronica/" + id).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/v1/tipo-enfermedad-cronica"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].nombre", org.hamcrest.Matchers.hasItem("Otra")));
     }
 
     @Test

@@ -57,7 +57,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/v1/paciente", "/v1/paciente/login", "/v1/empleado/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/especialidad", "/v1/especialidad/*/doctor",
                                 "/v1/doctor/*/fecha", "/v1/doctor/*/horario",
-                                "/v1/alergia", "/v1/enfermedad-cronica", "/v1/tipo-sangre").permitAll()
+                                "/v1/alergia", "/v1/enfermedad-cronica", "/v1/tipo-sangre",
+                                "/v1/tipo-alergia", "/v1/tipo-enfermedad-cronica").permitAll()
                         // Citas
                         .requestMatchers(HttpMethod.POST, "/v1/cita", "/v1/cita/*/pago").hasRole(PACIENTE)
                         .requestMatchers(HttpMethod.POST, "/v1/cita/*/cancelacion").hasAnyRole(PACIENTE, RECEPCIONISTA)

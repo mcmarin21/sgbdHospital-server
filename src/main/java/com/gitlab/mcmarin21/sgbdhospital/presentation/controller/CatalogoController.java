@@ -2,6 +2,8 @@ package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EnfermedadCronicaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoAlergiaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoEnfermedadcRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoSangreRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,8 @@ public class CatalogoController {
     private final AlergiaRepository alergiaRepository;
     private final EnfermedadCronicaRepository enfermedadCronicaRepository;
     private final TipoSangreRepository tipoSangreRepository;
+    private final TipoAlergiaRepository tipoAlergiaRepository;
+    private final TipoEnfermedadcRepository tipoEnfermedadcRepository;
 
     @GetMapping("/alergia")
     public List<CatalogoResponse> alergias() {
@@ -35,6 +39,22 @@ public class CatalogoController {
     public List<CatalogoResponse> enfermedadesCronicas() {
         return enfermedadCronicaRepository.findAllByOrderByEnfermedadcAsc().stream()
                 .map(e -> new CatalogoResponse(e.getId(), e.getEnfermedadc(), e.getIdTipoEnfermedadc().getTipo()))
+                .toList();
+    }
+
+    /** Tipos para agregar una alergia nueva (POST /v1/paciente/{curp}/alergia). */
+    @GetMapping("/tipo-alergia")
+    public List<CatalogoResponse> tiposAlergia() {
+        return tipoAlergiaRepository.findAllByOrderByTipoAsc().stream()
+                .map(t -> new CatalogoResponse(t.getId(), t.getTipo(), null))
+                .toList();
+    }
+
+    /** Tipos para agregar una enfermedad crónica nueva (POST /v1/paciente/{curp}/enfermedad-cronica). */
+    @GetMapping("/tipo-enfermedad-cronica")
+    public List<CatalogoResponse> tiposEnfermedadCronica() {
+        return tipoEnfermedadcRepository.findAllByOrderByTipoAsc().stream()
+                .map(t -> new CatalogoResponse(t.getId(), t.getTipo(), null))
                 .toList();
     }
 

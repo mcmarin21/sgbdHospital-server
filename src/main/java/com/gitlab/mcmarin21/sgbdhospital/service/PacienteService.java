@@ -4,9 +4,11 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.*;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PadecimientoRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.CredencialesInvalidasException;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
@@ -49,6 +51,8 @@ public class PacienteService {
     private final EnfermedadCronicaRepository enfermedadCronicaRepository;
     private final AlergiaPacienteRepository alergiaPacienteRepository;
     private final EnfermedadcPacienteRepository enfermedadcPacienteRepository;
+    private final TipoAlergiaRepository tipoAlergiaRepository;
+    private final TipoEnfermedadcRepository tipoEnfermedadcRepository;
     private final MotivoBajaRepository motivoBajaRepository;
     private final CitaRepository citaRepository;
     private final EstadoCitaRepository estadoCitaRepository;
@@ -206,6 +210,94 @@ public class PacienteService {
     }
 
     // ---------- Alergias y enfermedades crónicas ----------
+
+    /** Tipo para lo que el paciente agrega sin tipo. */
+    static final String TIPO_OTRA = "Otra";
+
+    /**
+     * Agrega una alergia al paciente por nombre. Si ya está en el catálogo (sin importar mayúsculas) solo se asocia; si
+     * no, se agrega al catálogo con el tipo indicado o "Otra". Si ya la tenía no pasa nada. Devuelve sus alergias.
+     */
+    @Transactional
+    public List<CatalogoResponse> agregarAlergia(String curpPaciente, PadecimientoRequest req) {
+        Paciente paciente = buscarActivo(curpPaciente);
+        String nombre = nombrePadecimiento(req.nombre());
+        Alergia alergia = alergiaRepository.findFirstByAlergiaIgnoreCase(nombre).orElseGet(() -> {
+            Alergia nueva = new Alergia();
+            nueva.setAlergia(nombre);
+            nueva.setIdTipoAlergia(tipoDe(req.tipo(), tipoAlergiaRepository::findFirstByTipoIgnoreCase,
+                    () -> tipoAlergiaRepository.findAllByOrderByTipoAsc().stream().map(TipoAlergia::getTipo).toList(),
+                    "alergia"));
+            return alergiaRepository.save(nueva);
+        });
+        AlergiaPacienteId id = new AlergiaPacienteId(alergia.getId(), paciente.getCurp());
+        if (!alergiaPacienteRepository.existsById(id)) {
+            alergiaPacienteRepository.save(new AlergiaPaciente(id, alergia, paciente));
+        }
+        return alergias(paciente);
+    }
+
+    /** Quita una alergia del paciente (sigue en el catálogo). Si no la tenía no pasa nada. Devuelve sus alergias. */
+    @Transactional
+    public List<CatalogoResponse> quitarAlergia(String curpPaciente, Integer idAlergia) {
+        Paciente paciente = buscarActivo(curpPaciente);
+        alergiaPacienteRepository.findById(new AlergiaPacienteId(idAlergia, paciente.getCurp()))
+                .ifPresent(alergiaPacienteRepository::delete);
+        return alergias(paciente);
+    }
+
+    /** Igual que {@link #agregarAlergia} para enfermedades crónicas. */
+    @Transactional
+    public List<CatalogoResponse> agregarEnfermedad(String curpPaciente, PadecimientoRequest req) {
+        Paciente paciente = buscarActivo(curpPaciente);
+        String nombre = nombrePadecimiento(req.nombre());
+        EnfermedadCronica enfermedad = enfermedadCronicaRepository.findFirstByEnfermedadcIgnoreCase(nombre)
+                .orElseGet(() -> {
+                    EnfermedadCronica nueva = new EnfermedadCronica();
+                    nueva.setEnfermedadc(nombre);
+                    nueva.setIdTipoEnfermedadc(tipoDe(req.tipo(), tipoEnfermedadcRepository::findFirstByTipoIgnoreCase,
+                            () -> tipoEnfermedadcRepository.findAllByOrderByTipoAsc().stream()
+                                    .map(TipoEnfermedadc::getTipo).toList(),
+                            "enfermedad crónica"));
+                    return enfermedadCronicaRepository.save(nueva);
+                });
+        EnfermedadcPacienteId id = new EnfermedadcPacienteId(enfermedad.getId(), paciente.getCurp());
+        if (!enfermedadcPacienteRepository.existsById(id)) {
+            enfermedadcPacienteRepository.save(new EnfermedadcPaciente(id, enfermedad, paciente));
+        }
+        return enfermedades(paciente);
+    }
+
+    /** Igual que {@link #quitarAlergia} para enfermedades crónicas. */
+    @Transactional
+    public List<CatalogoResponse> quitarEnfermedad(String curpPaciente, Integer idEnfermedadc) {
+        Paciente paciente = buscarActivo(curpPaciente);
+        enfermedadcPacienteRepository.findById(new EnfermedadcPacienteId(idEnfermedadc, paciente.getCurp()))
+                .ifPresent(enfermedadcPacienteRepository::delete);
+        return enfermedades(paciente);
+    }
+
+    private List<CatalogoResponse> alergias(Paciente paciente) {
+        return respuesta(paciente).alergias();
+    }
+
+    private List<CatalogoResponse> enfermedades(Paciente paciente) {
+        return respuesta(paciente).enfermedadesCronicas();
+    }
+
+    /** Sin espacios de sobra y con la primera letra en mayúscula ("  penicilina " → "Penicilina"). */
+    static String nombrePadecimiento(String nombre) {
+        String limpio = nombre.trim().replaceAll("\\s+", " ");
+        return limpio.substring(0, 1).toUpperCase(Locale.ROOT) + limpio.substring(1);
+    }
+
+    /** El tipo indicado (debe existir) o "Otra" si no se manda. */
+    private static <T> T tipoDe(String tipo, Function<String, java.util.Optional<T>> buscar,
+                                java.util.function.Supplier<List<String>> existentes, String de) {
+        String pedido = tipo == null || tipo.isBlank() ? TIPO_OTRA : tipo.trim();
+        return buscar.apply(pedido).orElseThrow(() -> new RecursoNoEncontradoException(
+                "No existe el tipo de " + de + " '" + pedido + "'; los tipos son " + existentes.get()));
+    }
 
     /** Deja al paciente exactamente con estas alergias: solo borra las que sobran e inserta las nuevas. */
     private void reemplazarAlergias(Paciente paciente, Collection<Integer> ids) {

@@ -2,10 +2,12 @@ package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResumenResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PadecimientoRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SesionResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.AutenticacionService;
@@ -60,6 +62,36 @@ public class PacienteController {
                                        @Valid @RequestBody ActualizacionPacienteRequest request) {
         sesion.exigirMismoPaciente(curp);
         return pacienteService.actualizar(curp, request);
+    }
+
+    /** Agrega una alergia por nombre (si no está en el catálogo se agrega); devuelve las alergias del paciente. */
+    @PostMapping(path = "/{curp}/alergia", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public List<CatalogoResponse> agregarAlergia(Sesion sesion, @PathVariable String curp,
+                                                 @Valid @RequestBody PadecimientoRequest request) {
+        sesion.exigirMismoPaciente(curp);
+        return pacienteService.agregarAlergia(curp, request);
+    }
+
+    @DeleteMapping("/{curp}/alergia/{idAlergia}")
+    public List<CatalogoResponse> quitarAlergia(Sesion sesion, @PathVariable String curp,
+                                                @PathVariable Integer idAlergia) {
+        sesion.exigirMismoPaciente(curp);
+        return pacienteService.quitarAlergia(curp, idAlergia);
+    }
+
+    /** Agrega una enfermedad crónica por nombre (si no está en el catálogo se agrega); devuelve las del paciente. */
+    @PostMapping(path = "/{curp}/enfermedad-cronica", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public List<CatalogoResponse> agregarEnfermedad(Sesion sesion, @PathVariable String curp,
+                                                    @Valid @RequestBody PadecimientoRequest request) {
+        sesion.exigirMismoPaciente(curp);
+        return pacienteService.agregarEnfermedad(curp, request);
+    }
+
+    @DeleteMapping("/{curp}/enfermedad-cronica/{idEnfermedadc}")
+    public List<CatalogoResponse> quitarEnfermedad(Sesion sesion, @PathVariable String curp,
+                                                   @PathVariable Integer idEnfermedadc) {
+        sesion.exigirMismoPaciente(curp);
+        return pacienteService.quitarEnfermedad(curp, idEnfermedadc);
     }
 
     @GetMapping("/{curp}/cita")
