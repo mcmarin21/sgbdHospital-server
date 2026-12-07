@@ -118,7 +118,7 @@ class PacienteControllerTest {
                         .content("{\"curp\":\"" + curp + "\",\"contrasena\":\"" + contrasena + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
+        return "Bearer " + JsonPath.read(json, "$.data.token");
     }
 
     private String sesion() throws Exception {
@@ -129,13 +129,18 @@ class PacienteControllerTest {
     void registraPaciente() throws Exception {
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
-                .andExpect(jsonPath("$.correo").value("juan@correo.com"))
-                .andExpect(jsonPath("$.tipoSangre").value("O+"))
-                .andExpect(jsonPath("$.idUsuario").isNumber())
-                .andExpect(jsonPath("$.direccion.codigoP").value("07738"))
-                .andExpect(jsonPath("$.idMotivoBaja").doesNotExist())
-                .andExpect(jsonPath("$", not(hasKey("contrasena"))));
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.mensaje").value("Paciente registrado"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", sesion()))
+                .andExpect(jsonPath("$.data.curp").value("ABCD010101HDFXXX01"))
+                .andExpect(jsonPath("$.data.correo").value("juan@correo.com"))
+                .andExpect(jsonPath("$.data.tipoSangre").value("O+"))
+                .andExpect(jsonPath("$.data.idUsuario").isNumber())
+                .andExpect(jsonPath("$.data.direccion.codigoP").value("07738"))
+                .andExpect(jsonPath("$.data.idMotivoBaja").doesNotExist())
+                .andExpect(jsonPath("$.data", not(hasKey("contrasena"))));
     }
 
     @Test
@@ -184,12 +189,9 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"abcd010101hdfxxx01\",\"contrasena\":\"secreta123\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isString())
-                .andExpect(jsonPath("$.tipoToken").value("Bearer"))
-                .andExpect(jsonPath("$.perfil").value("PACIENTE"))
-                .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
-                .andExpect(jsonPath("$.nombre").value("Juan Pérez López"))
-                .andExpect(jsonPath("$.paciente.nombre").value("Juan"));
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.data.token").isString())
+                .andExpect(jsonPath("$.data.length()").value(1));
     }
 
     @Test
@@ -197,7 +199,9 @@ class PacienteControllerTest {
         registrar();
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"otra\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value(true))
+                .andExpect(jsonPath("$.mensaje").isString());
     }
 
     @Test
@@ -214,10 +218,12 @@ class PacienteControllerTest {
         registrar();
         mvc.perform(get("/v1/paciente/abcd010101hdfxxx01").header("Authorization", sesion()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.curp").value("ABCD010101HDFXXX01"))
-                .andExpect(jsonPath("$.alergias").isArray())
-                .andExpect(jsonPath("$.actualizacionPendiente").value(false))
-                .andExpect(jsonPath("$", not(hasKey("contrasena"))));
+                .andExpect(jsonPath("$.error").value(false))
+                .andExpect(jsonPath("$.data.curp").value("ABCD010101HDFXXX01"))
+                .andExpect(jsonPath("$.data.alergias").isArray())
+                .andExpect(jsonPath("$.data.alergias.length()").value(0))
+                .andExpect(jsonPath("$.data.actualizacionPendiente").value(false))
+                .andExpect(jsonPath("$.data", not(hasKey("contrasena"))));
     }
 
     @Test
@@ -244,9 +250,12 @@ class PacienteControllerTest {
                         .content("{\"telefono\":\"5599998888\",\"direccion\":{\"codigoP\":\"01000\",\"calle\":\"Reforma\","
                                 + "\"numExt\":\"10\",\"localidad\":\"Centro\",\"municipio\":\"Cuauhtémoc\",\"entidadFed\":\"CDMX\"}}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.telefono").value("5599998888"))
-                .andExpect(jsonPath("$.correo").value("juan@correo.com"))
-                .andExpect(jsonPath("$.direccion.calle").value("Reforma"));
+                .andExpect(jsonPath("$.mensaje").value("Datos actualizados"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token))
+                .andExpect(jsonPath("$.data.telefono").value("5599998888"))
+                .andExpect(jsonPath("$.data.correo").value("juan@correo.com"))
+                .andExpect(jsonPath("$.data.direccion.calle").value("Reforma"));
     }
 
     @Test
@@ -266,19 +275,24 @@ class PacienteControllerTest {
     void mayorDeEdadConTutorDejaDeTenerloAlActualizarCorreoYTelefono() throws Exception {
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTRO.replace("\"contrasena\"", "\"tutor\": \"María Pérez\", \"contrasena\"")))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.actualizacionPendiente").value(true));
+                .andExpect(status().isCreated());
         String token = sesion();
+        String paciente = "/v1/paciente/ABCD010101HDFXXX01";
+        mvc.perform(get(paciente).header("Authorization", token))
+                .andExpect(jsonPath("$.data.actualizacionPendiente").value(true));
 
         mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correo\":\"juan.propio@correo.com\"}"))
-                .andExpect(jsonPath("$.actualizacionPendiente").value(true));
+                .andExpect(status().isOk());
+        mvc.perform(get(paciente).header("Authorization", token))
+                .andExpect(jsonPath("$.data.actualizacionPendiente").value(true));
 
         mvc.perform(patch("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correo\":\"juan.propio@correo.com\",\"telefono\":\"5511110000\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tutor").doesNotExist())
-                .andExpect(jsonPath("$.actualizacionPendiente").value(false));
+                .andExpect(status().isOk());
+        mvc.perform(get(paciente).header("Authorization", token))
+                .andExpect(jsonPath("$.data.tutor").doesNotExist())
+                .andExpect(jsonPath("$.data.actualizacionPendiente").value(false));
     }
 
     // ---------- Agregar y quitar alergias y enfermedades una por una ----------
@@ -291,8 +305,8 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"  penicilina \"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("Penicilina"))
-                .andExpect(jsonPath("$[0].tipo").value("Medicamento"));
+                .andExpect(jsonPath("$.data[0].nombre").value("Penicilina"))
+                .andExpect(jsonPath("$.data[0].tipo").value("Medicamento"));
         org.assertj.core.api.Assertions.assertThat(alergiaRepository.count()).isEqualTo(enCatalogo);
     }
 
@@ -303,10 +317,10 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", sesion())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"polen de olivo\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("Polen de olivo"))
-                .andExpect(jsonPath("$[0].tipo").value("Otra"));
+                .andExpect(jsonPath("$.data[0].nombre").value("Polen de olivo"))
+                .andExpect(jsonPath("$.data[0].tipo").value("Otra"));
         mvc.perform(get("/v1/alergia"))
-                .andExpect(jsonPath("$[*].nombre", org.hamcrest.Matchers.hasItem("Polen de olivo")));
+                .andExpect(jsonPath("$.data[*].nombre", org.hamcrest.Matchers.hasItem("Polen de olivo")));
     }
 
     @Test
@@ -317,7 +331,7 @@ class PacienteControllerTest {
             mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", token)
                             .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Penicilina\"}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.length()").value(1));
+                    .andExpect(jsonPath("$.data.length()").value(1));
         }
     }
 
@@ -346,11 +360,13 @@ class PacienteControllerTest {
         String json = mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/alergia").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"Penicilina\"}"))
                 .andReturn().getResponse().getContentAsString();
-        Integer id = JsonPath.read(json, "$[0].id");
+        Integer id = JsonPath.read(json, "$.data[0].id");
 
         mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/alergia/" + id).header("Authorization", token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.mensaje").value("Alergia quitada"));
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token))
+                .andExpect(jsonPath("$.data.alergias.length()").value(0));
         // Quitar una que ya no tiene no falla
         mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/alergia/" + id).header("Authorization", token))
                 .andExpect(status().isOk());
@@ -371,17 +387,19 @@ class PacienteControllerTest {
         String json = mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/enfermedad-cronica").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\": \"EPOC\", \"tipo\": \"respiratoria\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("EPOC"))
-                .andExpect(jsonPath("$[0].tipo").value("Respiratoria"))
+                .andExpect(jsonPath("$.data[0].nombre").value("EPOC"))
+                .andExpect(jsonPath("$.data[0].tipo").value("Respiratoria"))
                 .andReturn().getResponse().getContentAsString();
-        Integer id = JsonPath.read(json, "$[0].id");
+        Integer id = JsonPath.read(json, "$.data[0].id");
 
         mvc.perform(delete("/v1/paciente/ABCD010101HDFXXX01/enfermedad-cronica/" + id).header("Authorization", token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.mensaje").value("Enfermedad crónica quitada"));
+        mvc.perform(get("/v1/paciente/ABCD010101HDFXXX01").header("Authorization", token))
+                .andExpect(jsonPath("$.data.enfermedadesCronicas.length()").value(0));
         mvc.perform(get("/v1/tipo-enfermedad-cronica"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].nombre", org.hamcrest.Matchers.hasItem("Otra")));
+                .andExpect(jsonPath("$.data[*].nombre", org.hamcrest.Matchers.hasItem("Otra")));
     }
 
     @Test
@@ -405,8 +423,7 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/baja").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contrasena\":\"secreta123\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.motivoBaja").value("Baja voluntaria"))
-                .andExpect(jsonPath("$.fBaja").exists());
+                .andExpect(jsonPath("$.mensaje").value("Cuenta dada de baja"));
 
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"secreta123\"}"))
@@ -415,8 +432,7 @@ class PacienteControllerTest {
         // RF 1.2.1: quien se dio de baja él mismo sí puede volver a registrarse
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTRO.replace("secreta123", "nueva4567")))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.fBaja").doesNotExist());
+                .andExpect(status().isCreated());
         mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"nueva4567\"}"))
                 .andExpect(status().isOk());

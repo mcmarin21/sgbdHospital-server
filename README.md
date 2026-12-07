@@ -61,3 +61,21 @@ Al arrancar, Hibernate revisa que las tablas coincidan con las entidades (`ddl-a
 migración de la BD, el servidor no arranca y dice qué columna o tabla no coincide.
 
 Pruebas: `./mvnw test` (usan H2 en memoria, no tocan la BD).
+
+## Formato de las respuestas
+
+Todas las respuestas tienen la misma forma:
+
+```json
+{ "error": false, "mensaje": "Paciente registrado" }
+{ "error": false, "mensaje": "OK", "data": [ ... ] }
+{ "error": true,  "mensaje": "Datos inválidos", "errores": { "curp": "debe tener 18 caracteres alfanuméricos" } }
+```
+
+- `data` solo viene cuando hay información que regresar (consultas y algunas acciones). Una lista vacía llega como `"data": []`.
+- `errores` solo viene en los errores de validación (400), con el mensaje de cada campo.
+- El código HTTP sigue indicando el resultado: 400 datos inválidos, 401 sin sesión, 403 sin permiso, 409 operación no permitida, 422 no existe.
+- El login regresa solo `data.token`; el perfil, el nombre y la CURP van dentro del token y también salen en `GET /v1/sesion`.
+- Las acciones de las que el front necesita algo regresan lo mínimo en `data`: alta de empleado (`numeroEmpleado`), alta de producto
+  (`claveProducto`), solicitud de surtido (`idSolicitud`), cita agendada (`idCita`, `importe`, `fVencimiento`), pago de cita
+  (comprobante), receta, venta en caja (tique) y agregar alergia o enfermedad (la lista del paciente).

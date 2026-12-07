@@ -1,5 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import java.util.Map;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.*;
 import com.gitlab.mcmarin21.sgbdhospital.service.AlmacenService;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
@@ -37,14 +39,15 @@ public class AlmacenController {
 
     @PostMapping(path = "/producto", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ProductoInventarioResponse alta(@Valid @RequestBody ProductoRequest request) {
-        return almacenService.altaProducto(request);
+    public Respuesta alta(@Valid @RequestBody ProductoRequest request) {
+        return Respuesta.ok("Producto dado de alta", Map.of("claveProducto", almacenService.altaProducto(request).claveProducto()));
     }
 
     @PatchMapping(path = "/producto/{claveProducto}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ProductoInventarioResponse actualizar(@PathVariable Integer claveProducto,
+    public Respuesta actualizar(@PathVariable Integer claveProducto,
                                                  @Valid @RequestBody ActualizacionProductoRequest request) {
-        return almacenService.actualizarProducto(claveProducto, request);
+        almacenService.actualizarProducto(claveProducto, request);
+        return Respuesta.ok("Producto actualizado");
     }
 
     @GetMapping("/producto/{claveProducto}/lote")
@@ -56,9 +59,9 @@ public class AlmacenController {
 
     @PostMapping(path = "/producto/{claveProducto}/surtido", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public SurtidoResponse solicitarSurtido(Sesion sesion, @PathVariable Integer claveProducto,
+    public Respuesta solicitarSurtido(Sesion sesion, @PathVariable Integer claveProducto,
                                             @Valid @RequestBody SurtidoRequest request) {
-        return almacenService.solicitarSurtido(claveProducto, request.cantidad(), sesion.idUsuario());
+        return Respuesta.ok("Solicitud de surtido registrada", Map.of("idSolicitud", almacenService.solicitarSurtido(claveProducto, request.cantidad(), sesion.idUsuario()).idSolicitud()));
     }
 
     /** estado: P pendiente, R recibida, C cancelada; sin estado, todas. */
@@ -68,14 +71,16 @@ public class AlmacenController {
     }
 
     @PostMapping(path = "/surtido/{idSolicitud}/recepcion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SurtidoResponse recibir(Sesion sesion, @PathVariable Integer idSolicitud,
+    public Respuesta recibir(Sesion sesion, @PathVariable Integer idSolicitud,
                                    @Valid @RequestBody RecepcionSurtidoRequest request) {
-        return almacenService.recibirSurtido(idSolicitud, request, sesion.idUsuario());
+        almacenService.recibirSurtido(idSolicitud, request, sesion.idUsuario());
+        return Respuesta.ok("Surtido recibido");
     }
 
     @PostMapping("/surtido/{idSolicitud}/cancelacion")
-    public SurtidoResponse cancelar(@PathVariable Integer idSolicitud) {
-        return almacenService.cancelarSurtido(idSolicitud);
+    public Respuesta cancelar(@PathVariable Integer idSolicitud) {
+        almacenService.cancelarSurtido(idSolicitud);
+        return Respuesta.ok("Solicitud de surtido cancelada");
     }
 
     // ---------- Bajas ----------
@@ -87,9 +92,10 @@ public class AlmacenController {
 
     @PostMapping(path = "/lote/{idLote}/baja", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public BajaProductoResponse baja(Sesion sesion, @PathVariable Integer idLote,
+    public Respuesta baja(Sesion sesion, @PathVariable Integer idLote,
                                      @Valid @RequestBody BajaLoteRequest request) {
-        return almacenService.darDeBajaLote(idLote, request, sesion.idUsuario());
+        almacenService.darDeBajaLote(idLote, request, sesion.idUsuario());
+        return Respuesta.ok("Lote dado de baja");
     }
 
     /** Sin fechas: el último mes. */

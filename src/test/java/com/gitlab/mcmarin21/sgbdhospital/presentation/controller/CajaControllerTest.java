@@ -78,7 +78,7 @@ class CajaControllerTest {
         // La aplicación de vacuna no aparece: se agrega sola al cobrar una vacuna
         mvc.perform(get("/v1/caja/servicio").header("Authorization", token(Perfil.RECEPCIONISTA)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].nombre", containsInAnyOrder("Curación", "Inyección", "Rayos X")));
+                .andExpect(jsonPath("$.data[*].nombre", containsInAnyOrder("Curación", "Inyección", "Rayos X")));
     }
 
     @Test

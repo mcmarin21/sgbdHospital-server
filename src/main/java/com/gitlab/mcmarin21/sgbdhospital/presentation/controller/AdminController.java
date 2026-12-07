@@ -1,5 +1,7 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import java.util.Map;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.*;
 import com.gitlab.mcmarin21.sgbdhospital.service.EmpleadoAdminService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteAdminService;
@@ -27,14 +29,14 @@ public class AdminController {
 
     @PostMapping(path = "/doctor", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public EmpleadoResponse altaDoctor(@Valid @RequestBody AltaDoctorRequest request) {
-        return empleadoAdminService.altaDoctor(request);
+    public Respuesta altaDoctor(@Valid @RequestBody AltaDoctorRequest request) {
+        return Respuesta.ok("Doctor dado de alta", Map.of("numeroEmpleado", empleadoAdminService.altaDoctor(request).numeroEmpleado()));
     }
 
     @PostMapping(path = "/recepcionista", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public EmpleadoResponse altaRecepcionista(@Valid @RequestBody AltaRecepcionistaRequest request) {
-        return empleadoAdminService.altaRecepcionista(request);
+    public Respuesta altaRecepcionista(@Valid @RequestBody AltaRecepcionistaRequest request) {
+        return Respuesta.ok("Recepcionista dado de alta", Map.of("numeroEmpleado", empleadoAdminService.altaRecepcionista(request).numeroEmpleado()));
     }
 
     /** perfil: Doctor, Recepcionista o Administrador; sin perfil, todos. */
@@ -50,14 +52,16 @@ public class AdminController {
     }
 
     @PostMapping("/empleado/{numeroEmpleado}/baja")
-    public EmpleadoAccionResponse bajaEmpleado(Sesion sesion, @PathVariable Integer numeroEmpleado) {
-        return empleadoAdminService.darDeBaja(numeroEmpleado, sesion.idEmpleado());
+    public Respuesta bajaEmpleado(Sesion sesion, @PathVariable Integer numeroEmpleado) {
+        empleadoAdminService.darDeBaja(numeroEmpleado, sesion.idEmpleado());
+        return Respuesta.ok("Empleado dado de baja");
     }
 
     @PutMapping(path = "/empleado/{numeroEmpleado}/turno", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public EmpleadoAccionResponse cambiarTurno(@PathVariable Integer numeroEmpleado,
+    public Respuesta cambiarTurno(@PathVariable Integer numeroEmpleado,
                                                @Valid @RequestBody CambioTurnoRequest request) {
-        return empleadoAdminService.cambiarTurno(numeroEmpleado, request.turno());
+        empleadoAdminService.cambiarTurno(numeroEmpleado, request.turno());
+        return Respuesta.ok("Turno actualizado");
     }
 
     // ---------- Solicitudes de los empleados ----------
@@ -68,9 +72,10 @@ public class AdminController {
     }
 
     @PostMapping(path = "/solicitud-cambio/{idSolicitud}/resolucion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SolicitudCambioResponse resolverCambio(Sesion sesion, @PathVariable Integer idSolicitud,
+    public Respuesta resolverCambio(Sesion sesion, @PathVariable Integer idSolicitud,
                                                   @Valid @RequestBody ResolucionRequest request) {
-        return solicitudService.resolverCambio(idSolicitud, request.aprobar(), sesion.idEmpleado());
+        solicitudService.resolverCambio(idSolicitud, request.aprobar(), sesion.idEmpleado());
+        return Respuesta.ok(request.aprobar() ? "Solicitud aprobada" : "Solicitud rechazada");
     }
 
     @GetMapping("/vacaciones")
@@ -79,22 +84,25 @@ public class AdminController {
     }
 
     @PostMapping(path = "/vacaciones/{idSolicitud}/resolucion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public VacacionesResponse resolverVacaciones(@PathVariable Integer idSolicitud,
+    public Respuesta resolverVacaciones(@PathVariable Integer idSolicitud,
                                                  @Valid @RequestBody ResolucionRequest request) {
-        return solicitudService.resolverVacaciones(idSolicitud, request.aprobar());
+        solicitudService.resolverVacaciones(idSolicitud, request.aprobar());
+        return Respuesta.ok(request.aprobar() ? "Vacaciones aprobadas" : "Vacaciones rechazadas");
     }
 
     // ---------- Pacientes ----------
 
     @PatchMapping(path = "/paciente/{curp}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse corregirPaciente(@PathVariable String curp,
+    public Respuesta corregirPaciente(@PathVariable String curp,
                                              @Valid @RequestBody CorreccionPacienteRequest request) {
-        return pacienteAdminService.corregir(curp, request);
+        pacienteAdminService.corregir(curp, request);
+        return Respuesta.ok("Datos del paciente corregidos");
     }
 
     @PostMapping(path = "/paciente/{curp}/baja", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse bajaPaciente(@PathVariable String curp,
+    public Respuesta bajaPaciente(@PathVariable String curp,
                                          @Valid @RequestBody BajaAdministrativaRequest request) {
-        return pacienteAdminService.darDeBaja(curp, request.idMotivoBaja());
+        pacienteAdminService.darDeBaja(curp, request.idMotivoBaja());
+        return Respuesta.ok("Paciente dado de baja");
     }
 }

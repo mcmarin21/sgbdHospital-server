@@ -1,15 +1,15 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import java.util.Map;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResumenResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PadecimientoRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SesionResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.AutenticacionService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteAdminService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteService;
@@ -41,14 +41,15 @@ public class PacienteController {
 
     @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public PacienteResponse registrar(@Valid @RequestBody RegistroPacienteRequest request) {
-        return pacienteService.registrar(request);
+    public Respuesta registrar(@Valid @RequestBody RegistroPacienteRequest request) {
+        pacienteService.registrar(request);
+        return Respuesta.ok("Paciente registrado");
     }
 
     // POST y no GET: el navegador (fetch) no permite mandar body en un GET.
     @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SesionResponse login(@Valid @RequestBody LoginPacienteRequest request) {
-        return autenticacionService.loginPaciente(request);
+    public Respuesta login(@Valid @RequestBody LoginPacienteRequest request) {
+        return Respuesta.ok("Sesión iniciada", Map.of("token", autenticacionService.loginPaciente(request).token()));
     }
 
     @GetMapping("/{curp}")
@@ -58,40 +59,43 @@ public class PacienteController {
     }
 
     @PatchMapping(path = "/{curp}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse actualizar(Sesion sesion, @PathVariable String curp,
+    public Respuesta actualizar(Sesion sesion, @PathVariable String curp,
                                        @Valid @RequestBody ActualizacionPacienteRequest request) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.actualizar(curp, request);
+        pacienteService.actualizar(curp, request);
+        return Respuesta.ok("Datos actualizados");
     }
 
     /** Agrega una alergia por nombre (si no está en el catálogo se agrega); devuelve las alergias del paciente. */
     @PostMapping(path = "/{curp}/alergia", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public List<CatalogoResponse> agregarAlergia(Sesion sesion, @PathVariable String curp,
+    public Respuesta agregarAlergia(Sesion sesion, @PathVariable String curp,
                                                  @Valid @RequestBody PadecimientoRequest request) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.agregarAlergia(curp, request);
+        return Respuesta.ok("Alergia agregada", pacienteService.agregarAlergia(curp, request));
     }
 
     @DeleteMapping("/{curp}/alergia/{idAlergia}")
-    public List<CatalogoResponse> quitarAlergia(Sesion sesion, @PathVariable String curp,
+    public Respuesta quitarAlergia(Sesion sesion, @PathVariable String curp,
                                                 @PathVariable Integer idAlergia) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.quitarAlergia(curp, idAlergia);
+        pacienteService.quitarAlergia(curp, idAlergia);
+        return Respuesta.ok("Alergia quitada");
     }
 
     /** Agrega una enfermedad crónica por nombre (si no está en el catálogo se agrega); devuelve las del paciente. */
     @PostMapping(path = "/{curp}/enfermedad-cronica", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public List<CatalogoResponse> agregarEnfermedad(Sesion sesion, @PathVariable String curp,
+    public Respuesta agregarEnfermedad(Sesion sesion, @PathVariable String curp,
                                                     @Valid @RequestBody PadecimientoRequest request) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.agregarEnfermedad(curp, request);
+        return Respuesta.ok("Enfermedad crónica agregada", pacienteService.agregarEnfermedad(curp, request));
     }
 
     @DeleteMapping("/{curp}/enfermedad-cronica/{idEnfermedadc}")
-    public List<CatalogoResponse> quitarEnfermedad(Sesion sesion, @PathVariable String curp,
+    public Respuesta quitarEnfermedad(Sesion sesion, @PathVariable String curp,
                                                    @PathVariable Integer idEnfermedadc) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.quitarEnfermedad(curp, idEnfermedadc);
+        pacienteService.quitarEnfermedad(curp, idEnfermedadc);
+        return Respuesta.ok("Enfermedad crónica quitada");
     }
 
     @GetMapping("/{curp}/cita")
@@ -104,9 +108,10 @@ public class PacienteController {
     }
 
     @PostMapping(path = "/{curp}/baja", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public PacienteResponse darDeBaja(Sesion sesion, @PathVariable String curp,
+    public Respuesta darDeBaja(Sesion sesion, @PathVariable String curp,
                                       @Valid @RequestBody BajaPacienteRequest request) {
         sesion.exigirMismoPaciente(curp);
-        return pacienteService.darDeBaja(curp, request);
+        pacienteService.darDeBaja(curp, request);
+        return Respuesta.ok("Cuenta dada de baja");
     }
 }

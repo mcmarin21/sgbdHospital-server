@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ClienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ServicioCajaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.TiqueResponse;
@@ -50,8 +51,8 @@ public class CajaController {
      */
     @PostMapping(path = "/venta", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public TiqueResponse cobrar(Sesion sesion, @Valid @RequestBody VentaRequest request) {
-        return cajaService.cobrar(request, sesion);
+    public Respuesta cobrar(Sesion sesion, @Valid @RequestBody VentaRequest request) {
+        return Respuesta.ok("Venta registrada", cajaService.cobrar(request, sesion));
     }
 
     /** Operaciones realizadas; sin fechas, las de hoy. */

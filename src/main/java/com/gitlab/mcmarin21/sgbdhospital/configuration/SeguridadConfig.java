@@ -141,6 +141,6 @@ public class SeguridadConfig {
     private static void error(HttpServletResponse res, int status, String mensaje) throws IOException {
         res.setStatus(status);
         res.setContentType("application/json;charset=UTF-8");
-        res.getWriter().write("{\"status\":" + status + ",\"mensaje\":\"" + mensaje + "\",\"errores\":{}}");
+        res.getWriter().write("{\"error\":true,\"mensaje\":\"" + mensaje + "\"}");
     }
 }

@@ -1,9 +1,9 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaRegistradaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
@@ -31,29 +31,31 @@ public class CitaController {
 
     @PostMapping(path = "", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public CitaResponse registrar(Sesion sesion, @Valid @RequestBody RegistroCitaRequest request) {
+    public Respuesta registrar(Sesion sesion, @Valid @RequestBody RegistroCitaRequest request) {
         sesion.exigirMismoPaciente(request.curp());
-        return citaService.registrar(request);
+        return CitaRegistradaResponse.de(citaService.registrar(request));
     }
 
     @PostMapping(path = "/{idCita}/cancelacion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public CitaResponse cancelar(Sesion sesion, @PathVariable Integer idCita,
+    public Respuesta cancelar(Sesion sesion, @PathVariable Integer idCita,
                                  @Valid @RequestBody CancelacionCitaRequest request) {
         if (request.porDoctor()) {
             if (!sesion.es(Perfil.RECEPCIONISTA)) {
                 throw new AccesoDenegadoException("Solo la recepción puede cancelar en representación del doctor");
             }
-            return citaService.cancelarPorDoctor(idCita, request.curp());
+            citaService.cancelarPorDoctor(idCita, request.curp());
+            return Respuesta.ok("Cita cancelada");
         }
         sesion.exigirMismoPaciente(request.curp());
-        return citaService.cancelar(idCita, request);
+        citaService.cancelar(idCita, request);
+        return Respuesta.ok("Cita cancelada");
     }
 
     @PostMapping(path = "/{idCita}/pago", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ComprobanteCitaResponse pagar(Sesion sesion, @PathVariable Integer idCita,
+    public Respuesta pagar(Sesion sesion, @PathVariable Integer idCita,
                                          @Valid @RequestBody PagoCitaRequest request) {
         sesion.exigirMismoPaciente(request.curp());
-        return citaService.pagar(idCita, request);
+        return Respuesta.ok("Pago registrado", citaService.pagar(idCita, request));
     }
 
     @GetMapping("/dia")
@@ -62,16 +64,17 @@ public class CitaController {
     }
 
     @PostMapping("/{idCita}/atencion")
-    public CitaResponse iniciarAtencion(@PathVariable Integer idCita) {
-        return citaService.iniciarAtencion(idCita);
+    public Respuesta iniciarAtencion(@PathVariable Integer idCita) {
+        citaService.iniciarAtencion(idCita);
+        return Respuesta.ok("Atención iniciada");
     }
 
     @PostMapping(path = "/{idCita}/receta", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public RecetaResponse emitirReceta(Sesion sesion, @PathVariable Integer idCita,
+    public Respuesta emitirReceta(Sesion sesion, @PathVariable Integer idCita,
                                        @Valid @RequestBody RecetaRequest request) {
         sesion.exigirMismoDoctor(request.cedulaProfesional());
-        return recetaService.emitir(idCita, request);
+        return Respuesta.ok("Receta emitida", recetaService.emitir(idCita, request));
     }
 
     @GetMapping("/{idCita}/receta")

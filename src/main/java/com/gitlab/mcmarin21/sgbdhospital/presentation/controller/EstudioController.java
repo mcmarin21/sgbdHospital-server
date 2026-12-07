@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EstudioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RealizacionEstudioRequest;
 import com.gitlab.mcmarin21.sgbdhospital.service.EstudioService;
@@ -30,14 +31,16 @@ public class EstudioController {
     }
 
     @PostMapping(path = "/estudio/{idEstudio}/realizacion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public EstudioResponse realizar(Sesion sesion, @PathVariable Integer idEstudio,
+    public Respuesta realizar(Sesion sesion, @PathVariable Integer idEstudio,
                                     @Valid @RequestBody RealizacionEstudioRequest request) {
-        return estudioService.registrarRealizacion(idEstudio, request.fDisponible(), sesion);
+        estudioService.registrarRealizacion(idEstudio, request.fDisponible(), sesion);
+        return Respuesta.ok("Realización registrada");
     }
 
     @PostMapping("/estudio/{idEstudio}/entrega")
-    public EstudioResponse entregar(Sesion sesion, @PathVariable Integer idEstudio) {
-        return estudioService.entregar(idEstudio, sesion.idUsuario());
+    public Respuesta entregar(Sesion sesion, @PathVariable Integer idEstudio) {
+        estudioService.entregar(idEstudio, sesion.idUsuario());
+        return Respuesta.ok("Estudio entregado");
     }
 
     @GetMapping("/paciente/{curp}/estudio")

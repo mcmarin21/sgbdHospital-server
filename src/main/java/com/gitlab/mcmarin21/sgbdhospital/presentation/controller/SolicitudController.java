@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.*;
 import com.gitlab.mcmarin21.sgbdhospital.service.SolicitudService;
 import com.gitlab.mcmarin21.sgbdhospital.service.seguridad.Sesion;
@@ -24,8 +25,9 @@ public class SolicitudController {
 
     @PostMapping(path = "/empleado/solicitud-cambio", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public List<SolicitudCambioResponse> solicitarCambio(Sesion sesion, @Valid @RequestBody SolicitudCambioRequest request) {
-        return solicitudService.solicitarCambio(sesion.idEmpleado(), request);
+    public Respuesta solicitarCambio(Sesion sesion, @Valid @RequestBody SolicitudCambioRequest request) {
+        solicitudService.solicitarCambio(sesion.idEmpleado(), request);
+        return Respuesta.ok("Solicitud de cambio enviada");
     }
 
     @GetMapping("/empleado/solicitud-cambio")
@@ -35,8 +37,9 @@ public class SolicitudController {
 
     @PostMapping(path = "/doctor/vacaciones", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public VacacionesResponse solicitarVacaciones(Sesion sesion, @Valid @RequestBody VacacionesRequest request) {
-        return solicitudService.solicitarVacaciones(sesion.idEmpleado(), request);
+    public Respuesta solicitarVacaciones(Sesion sesion, @Valid @RequestBody VacacionesRequest request) {
+        solicitudService.solicitarVacaciones(sesion.idEmpleado(), request);
+        return Respuesta.ok("Solicitud de vacaciones enviada");
     }
 
     @GetMapping("/doctor/vacaciones")
@@ -46,8 +49,9 @@ public class SolicitudController {
 
     @PostMapping(path = "/doctor/emergencia", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public EmergenciaResponse notificarEmergencia(Sesion sesion, @Valid @RequestBody EmergenciaRequest request) {
-        return solicitudService.notificarEmergencia(sesion.idEmpleado(), request.motivo());
+    public Respuesta notificarEmergencia(Sesion sesion, @Valid @RequestBody EmergenciaRequest request) {
+        solicitudService.notificarEmergencia(sesion.idEmpleado(), request.motivo());
+        return Respuesta.ok("Emergencia notificada");
     }
 
     @GetMapping("/doctor/emergencia")
@@ -61,8 +65,9 @@ public class SolicitudController {
     }
 
     @PostMapping(path = "/emergencia/{idSolicitud}/resolucion", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public EmergenciaResponse resolverEmergencia(Sesion sesion, @PathVariable Integer idSolicitud,
+    public Respuesta resolverEmergencia(Sesion sesion, @PathVariable Integer idSolicitud,
                                                  @Valid @RequestBody ResolucionRequest request) {
-        return solicitudService.resolverEmergencia(idSolicitud, request.aprobar(), sesion.idEmpleado());
+        solicitudService.resolverEmergencia(idSolicitud, request.aprobar(), sesion.idEmpleado());
+        return Respuesta.ok(request.aprobar() ? "Emergencia aprobada" : "Emergencia rechazada");
     }
 }

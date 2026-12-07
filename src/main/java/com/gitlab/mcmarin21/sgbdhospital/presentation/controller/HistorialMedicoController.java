@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionHistorialRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.HistorialMedicoResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.HistorialMedicoService;
@@ -22,8 +23,9 @@ public class HistorialMedicoController {
     }
 
     @PatchMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public HistorialMedicoResponse actualizar(Sesion sesion, @PathVariable String curp,
+    public Respuesta actualizar(Sesion sesion, @PathVariable String curp,
                                               @Valid @RequestBody ActualizacionHistorialRequest request) {
-        return historialMedicoService.actualizar(sesion, curp, request);
+        historialMedicoService.actualizar(sesion, curp, request);
+        return Respuesta.ok("Historial médico actualizado");
     }
 }
