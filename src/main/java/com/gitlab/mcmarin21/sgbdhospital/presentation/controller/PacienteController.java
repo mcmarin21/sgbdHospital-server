@@ -46,10 +46,13 @@ public class PacienteController {
         return Respuesta.ok("Paciente registrado");
     }
 
-    // POST y no GET: el navegador (fetch) no permite mandar body en un GET.
     @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Respuesta login(@Valid @RequestBody LoginPacienteRequest request) {
-        return Respuesta.ok("Sesión iniciada", Map.of("token", autenticacionService.loginPaciente(request).token()));
+        String token = autenticacionService.loginPaciente(request).token();
+        if (token.isEmpty()) {
+            return Respuesta.fallo("Datos incorrectos", Map.of());
+        }
+        return Respuesta.ok("Sesión iniciada", Map.of("token", token));
     }
 
     @GetMapping("/{curp}")
