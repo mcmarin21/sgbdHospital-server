@@ -63,6 +63,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/v1/cita", "/v1/cita/*/pago").hasRole(PACIENTE)
                         .requestMatchers(HttpMethod.POST, "/v1/cita/*/cancelacion").hasAnyRole(PACIENTE, RECEPCIONISTA)
                         .requestMatchers(HttpMethod.GET, "/v1/cita/dia").hasRole(RECEPCIONISTA)
+                        .requestMatchers(HttpMethod.GET, "/v1/cita/*").hasRole(PACIENTE)
                         .requestMatchers(HttpMethod.POST, "/v1/cita/*/atencion").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/cita/*/receta", "/v1/doctor/agenda").hasRole(DOCTOR)
                         // Empleados: solicitudes (RF 1.2.8) y consultas de la recepción

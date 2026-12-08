@@ -4,6 +4,7 @@ import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaRegistradaResponse
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PagoCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RecetaResponse;
@@ -61,6 +62,12 @@ public class CitaController {
     @GetMapping("/dia")
     public List<CitaDelDiaResponse> citasDelDia(@RequestParam String curp) {
         return citaService.citasDelDia(curp);
+    }
+
+    /** Detalle de una cita del paciente de la sesión. */
+    @GetMapping("/{idCita}")
+    public CitaPacienteResponse consultar(Sesion sesion, @PathVariable Integer idCita) {
+        return citaService.consultarDelPaciente(idCita, sesion.curp());
     }
 
     @PostMapping("/{idCita}/atencion")

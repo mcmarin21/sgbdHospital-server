@@ -15,6 +15,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteReposito
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CancelacionCitaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaCanceladaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaDelDiaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPendienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ComprobanteCitaResponse;
@@ -282,6 +283,19 @@ public class CitaService {
         ComprobanteCitaResponse comprobante = toComprobante(cita, linea);
         notificacionService.citaPagada(cita.getCurp().getCorreo(), comprobante);
         return comprobante;
+    }
+
+    /** Detalle de una cita para el paciente dueño; 404 si no existe o es de otro paciente (no revela cuál). */
+    @Transactional(readOnly = true)
+    public CitaPacienteResponse consultarDelPaciente(Integer idCita, String curpPaciente) {
+        String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
+        CitaRepository.CitaPaciente c = citaRepository.findDelPacientePorId(curp, idCita)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe la cita " + idCita));
+        return new CitaPacienteResponse(
+                c.getIdCita(), c.getFecha(), c.getFAgendada(), c.getEstado(),
+                c.getCedulaProfesional(), c.getNombreDoctor(), c.getEspecialidad(),
+                c.getPiso(), c.getConsultorio(), c.getIdLineaPago(), c.getImporte(),
+                c.getEstadoPago(), c.getFVencimiento(), c.getFPago(), c.getMontoReembolsado());
     }
 
     @Transactional(readOnly = true)

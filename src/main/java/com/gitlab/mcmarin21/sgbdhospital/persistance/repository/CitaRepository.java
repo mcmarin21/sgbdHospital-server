@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
@@ -89,6 +90,28 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
                                        @Param("desde") LocalDateTime desde,
                                        @Param("hasta") LocalDateTime hasta,
                                        @Param("estado") String estado);
+
+    /** Una cita del paciente (misma forma que {@link #findDelPaciente}); vacío si no existe o es de otro paciente. */
+    @Query(value = """
+            SELECT id_cita            AS idCita,
+                   fecha,
+                   f_agendada         AS fAgendada,
+                   estado,
+                   cedula_profesional AS cedulaProfesional,
+                   nombre_doctor      AS nombreDoctor,
+                   especialidad,
+                   piso,
+                   consultorio,
+                   id_linea_pago      AS idLineaPago,
+                   importe,
+                   estado_pago        AS estadoPago,
+                   f_vencimiento      AS fVencimiento,
+                   f_pago             AS fPago,
+                   monto_reembolsado  AS montoReembolsado
+            FROM dbo.f_citas_paciente(:curp)
+            WHERE id_cita = :idCita
+            """, nativeQuery = true)
+    Optional<CitaPaciente> findDelPacientePorId(@Param("curp") String curp, @Param("idCita") Integer idCita);
 
     List<Cita> findByCurp_CurpAndIdEstadoCita_EstadoIn(String curp, Collection<String> estados);
 

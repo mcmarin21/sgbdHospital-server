@@ -466,6 +466,29 @@ class CitaServiceTest {
         return linea;
     }
 
+    @Test
+    void consultarCitaDelPacienteRegresaSusDatos() {
+        CitaRepository.CitaPaciente fila = mock(CitaRepository.CitaPaciente.class);
+        when(fila.getIdCita()).thenReturn(8);
+        when(fila.getEstado()).thenReturn(EstadosCita.PAGADA);
+        when(fila.getNombreDoctor()).thenReturn("Dr. Prueba");
+        when(citaRepository.findDelPacientePorId(CURP, 8)).thenReturn(Optional.of(fila));
+
+        var cita = citaService.consultarDelPaciente(8, CURP.toLowerCase());
+
+        assertThat(cita.idCita()).isEqualTo(8);
+        assertThat(cita.estado()).isEqualTo(EstadosCita.PAGADA);
+        assertThat(cita.nombreDoctor()).isEqualTo("Dr. Prueba");
+    }
+
+    @Test
+    void consultarCitaAjenaOInexistenteDa404() {
+        when(citaRepository.findDelPacientePorId(anyString(), anyInt())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> citaService.consultarDelPaciente(99, CURP))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+    }
+
     private static Usuario usuario(String nombre, String apePat, String apeMat) {
         Usuario u = new Usuario();
         u.setNombre(nombre);
