@@ -53,15 +53,13 @@ public class AdminController {
 
     @PostMapping("/empleado/{numeroEmpleado}/baja")
     public Respuesta bajaEmpleado(Sesion sesion, @PathVariable Integer numeroEmpleado) {
-        empleadoAdminService.darDeBaja(numeroEmpleado, sesion.idEmpleado());
-        return Respuesta.ok("Empleado dado de baja");
+        return Respuesta.ok("Empleado dado de baja", empleadoAdminService.darDeBaja(numeroEmpleado, sesion.idEmpleado()));
     }
 
     @PutMapping(path = "/empleado/{numeroEmpleado}/turno", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Respuesta cambiarTurno(@PathVariable Integer numeroEmpleado,
                                                @Valid @RequestBody CambioTurnoRequest request) {
-        empleadoAdminService.cambiarTurno(numeroEmpleado, request.turno());
-        return Respuesta.ok("Turno actualizado");
+        return Respuesta.ok("Turno actualizado", empleadoAdminService.cambiarTurno(numeroEmpleado, request.turno()));
     }
 
     // ---------- Solicitudes de los empleados ----------

@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Turno;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.ConsultorioRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EnfermedadCronicaRepository;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -68,10 +70,15 @@ public class CatalogoController {
                 .toList();
     }
 
-    /** Consultorios por piso y número (cualquier empleado en sesión; ver SeguridadConfig). */
+    /**
+     * Consultorios por piso y número (cualquier empleado en sesión). Con turno, solo los que no ocupa un doctor
+     * activo de ese turno (para dar de alta a un doctor).
+     */
     @GetMapping("/consultorio")
-    public List<ConsultorioResponse> consultorios() {
-        return consultorioRepository.findAllByOrderByPisoAscNumeroAsc().stream()
+    public List<ConsultorioResponse> consultorios(@RequestParam(required = false) Turno turno) {
+        return (turno == null
+                ? consultorioRepository.findAllByOrderByPisoAscNumeroAsc()
+                : consultorioRepository.findLibresEnTurno(turno)).stream()
                 .map(c -> new ConsultorioResponse(c.getId(), c.getPiso(), c.getNumero()))
                 .toList();
     }
