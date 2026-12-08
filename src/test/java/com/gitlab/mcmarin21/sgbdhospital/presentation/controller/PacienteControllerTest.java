@@ -176,6 +176,14 @@ class PacienteControllerTest {
     }
 
     @Test
+    void elMensajeDeValidacionDiceQueCampoFallo() throws Exception {
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTRO.replace("secreta123", "secretas1")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.startsWith("Datos inválidos: contrasena: ")));
+    }
+
+    @Test
     void rechazaFechaDeNacimientoDeHaceMasDe120Anios() throws Exception {
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTRO.replace("2001-01-01", "1800-01-01")))
