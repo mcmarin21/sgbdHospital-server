@@ -70,6 +70,7 @@ public class SeguridadConfig {
                         .requestMatchers("/v1/doctor/vacaciones", "/v1/doctor/emergencia").hasRole(DOCTOR)
                         .requestMatchers("/v1/emergencia", "/v1/emergencia/**").hasRole(RECEPCIONISTA)
                         .requestMatchers("/v1/empleado/solicitud-cambio").hasAnyRole(DOCTOR, RECEPCIONISTA)
+                        .requestMatchers(HttpMethod.GET, "/v1/empleado/yo").hasAnyRole(DOCTOR, RECEPCIONISTA, ADMINISTRADOR)
                         .requestMatchers(HttpMethod.GET, "/v1/doctor").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
                         // Administración (RF 1.2.8.3)
                         .requestMatchers(HttpMethod.GET, "/v1/almacen/**").hasAnyRole(RECEPCIONISTA, ADMINISTRADOR)
