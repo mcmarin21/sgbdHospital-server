@@ -97,13 +97,22 @@ public class NotificacionService {
 
     public void citaCancelada(Cita cita, LineaPago linea) {
         String reembolso;
+        BigDecimal cantReembolso = new BigDecimal(0);
         if (linea != null && linea.getEstado() == EstadoPago.REEMBOLSADA.codigo()) {
-            reembolso = "Se te devolverán $" + dinero(linea.getMontoReembolsado()) + ".";
+            reembolso = "Politica de cancelacion.";
+            cantReembolso = linea.getMontoReembolsado();
         } else if (linea != null && linea.getEstado() == EstadoPago.PAGADA.codigo()) {
             reembolso = "Por cancelar con menos de 24 horas de anticipación no hay devolución.";
         } else {
             reembolso = "La cita no estaba pagada; no cuenta como cita no pagada.";
         }
+
+        enviar(cita.getCurp().getCorreo(), "cancelacion-de-cita", Map.of(
+                "citaId", cita.getId(),
+                "nombre", nombre(cita.getCurp().getIdUsuario()),
+                "motivoReembolso", reembolso,
+                "montoReembolso",cantReembolso
+        ));
 //        enviar(cita.getCurp().getCorreo(),
 //                "Cita " + cita.getId() + " cancelada",
 //                "Hola " + nombre(cita.getCurp().getIdUsuario()) + ",\n\n"
