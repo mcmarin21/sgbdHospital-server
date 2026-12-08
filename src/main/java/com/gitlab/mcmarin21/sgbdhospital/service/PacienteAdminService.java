@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.service;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.MotivoBaja;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EmpleadoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.MotivoBajaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CorreccionPacienteRequest;
@@ -34,6 +35,7 @@ public class PacienteAdminService {
     static final Set<String> MOTIVOS_ADMINISTRACION = Set.of("Situación legal", "Fallecimiento");
 
     private final PacienteRepository pacienteRepository;
+    private final EmpleadoRepository empleadoRepository;
     private final MotivoBajaRepository motivoBajaRepository;
     private final PacienteService pacienteService;
     private final EntityManager entityManager;
@@ -68,6 +70,10 @@ public class PacienteAdminService {
             if (!nueva.equals(curp)) {
                 if (pacienteRepository.existsById(nueva)) {
                     throw new RecursoDuplicadoException("Ya existe un paciente con la CURP " + nueva);
+                }
+                if (empleadoRepository.existsByCurpEmplIgnoreCaseAndActivoTrue(nueva)) {
+                    throw new OperacionNoPermitidaException("La CURP " + nueva
+                            + " es de un empleado; un empleado no puede ser paciente");
                 }
                 pacienteRepository.cambiarCurp(curp, nueva);
                 // La llave primaria cambió por fuera de JPA: se descarta lo que había en memoria

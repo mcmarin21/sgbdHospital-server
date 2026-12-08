@@ -3,6 +3,7 @@ package com.gitlab.mcmarin21.sgbdhospital.service;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.MotivoBaja;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Paciente;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Usuario;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EmpleadoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.MotivoBajaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CorreccionPacienteRequest;
@@ -35,6 +36,7 @@ class PacienteAdminServiceTest {
     private static final String CURP = "GOLM900515MDFNPR05";
 
     @Mock PacienteRepository pacienteRepository;
+    @Mock EmpleadoRepository empleadoRepository;
     @Mock MotivoBajaRepository motivoBajaRepository;
     @Mock PacienteService pacienteService;
     @Mock EntityManager entityManager;
@@ -75,6 +77,17 @@ class PacienteAdminServiceTest {
         assertThatThrownBy(() -> service.corregir(CURP,
                 new CorreccionPacienteRequest("HERJ851120HDFRMS08", null, null, null, null)))
                 .isInstanceOf(RecursoDuplicadoException.class);
+        verify(pacienteRepository, never()).cambiarCurp(anyString(), anyString());
+    }
+
+    @Test
+    void noCorrigeACurpDeUnEmpleado() {
+        when(empleadoRepository.existsByCurpEmplIgnoreCaseAndActivoTrue("HERM800312HDFRRG04")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.corregir(CURP,
+                new CorreccionPacienteRequest("HERM800312HDFRRG04", null, null, null, null)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("empleado");
         verify(pacienteRepository, never()).cambiarCurp(anyString(), anyString());
     }
 

@@ -56,6 +56,7 @@ public class PacienteService {
     private final TipoEnfermedadcRepository tipoEnfermedadcRepository;
     private final MotivoBajaRepository motivoBajaRepository;
     private final CitaRepository citaRepository;
+    private final EmpleadoRepository empleadoRepository;
     private final EstadoCitaRepository estadoCitaRepository;
     private final NotificacionService notificacionService;
 
@@ -69,6 +70,10 @@ public class PacienteService {
         String curp = req.curp().toUpperCase(Locale.ROOT);
         String correo = req.correo().trim().toLowerCase(Locale.ROOT);
 
+        if (empleadoRepository.existsByCurpEmplIgnoreCaseAndActivoTrue(curp)) {
+            throw new OperacionNoPermitidaException(
+                    "La CURP " + curp + " es de un empleado del hospital; un empleado no puede registrarse como paciente");
+        }
         Paciente paciente = pacienteRepository.findById(curp).orElse(null);
         if (paciente != null && paciente.getFBaja() == null) {
             throw new RecursoDuplicadoException("Ya existe un paciente con la CURP " + curp);

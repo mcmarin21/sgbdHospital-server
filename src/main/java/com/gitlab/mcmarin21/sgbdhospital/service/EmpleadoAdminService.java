@@ -14,6 +14,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.ConsultorioRepos
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.DoctorRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EmpleadoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EspecialidadRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.RecepcionistaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.UsuarioRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.AltaDoctorRequest;
@@ -48,6 +49,7 @@ public class EmpleadoAdminService {
     private final RecepcionistaRepository recepcionistaRepository;
     private final EspecialidadRepository especialidadRepository;
     private final ConsultorioRepository consultorioRepository;
+    private final PacienteRepository pacienteRepository;
     private final NotificacionService notificacionService;
 
     @Transactional
@@ -137,9 +139,14 @@ public class EmpleadoAdminService {
 
     // ---------- Reglas compartidas con las solicitudes de cambio de datos ----------
 
+    /** Para altas y cambios de CURP: ni otro empleado activo ni un paciente (un paciente no puede ser empleado). */
     void exigirCurpLibre(String curp) {
         if (empleadoRepository.existsByCurpEmplIgnoreCaseAndActivoTrue(curp)) {
             throw new RecursoDuplicadoException("Ya hay un empleado activo con la CURP " + curp);
+        }
+        if (pacienteRepository.esPacienteActivo(curp)) {
+            throw new OperacionNoPermitidaException("La CURP " + curp
+                    + " es de un paciente registrado; un paciente no puede ser empleado");
         }
     }
 
