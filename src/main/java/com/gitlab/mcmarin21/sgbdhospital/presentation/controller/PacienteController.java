@@ -1,15 +1,8 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
 import java.util.Map;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.Respuesta;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionPacienteRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResponse;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PacienteResumenResponse;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.PadecimientoRequest;
-import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.RegistroPacienteRequest;
+
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.*;
 import com.gitlab.mcmarin21.sgbdhospital.service.AutenticacionService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteAdminService;
 import com.gitlab.mcmarin21.sgbdhospital.service.PacienteService;
@@ -52,7 +45,8 @@ public class PacienteController {
         if (token.isEmpty()) {
             return Respuesta.fallo("Datos incorrectos", Map.of());
         }
-        return Respuesta.ok("Sesión iniciada", Map.of("token", token));
+        LoginPacienteResponse data = new LoginPacienteResponse(token, request.curp());
+        return Respuesta.ok("Sesión iniciada", data);
     }
 
     @GetMapping("/{curp}")
