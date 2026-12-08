@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.converter.TipoUsuarioConverter;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -14,6 +15,7 @@ import lombok.Setter;
 @Table(name = "usuario", schema = "dbo")
 public class Usuario {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_usuario", nullable = false)
     private Integer id;
 
@@ -28,6 +30,10 @@ public class Usuario {
 
     @Column(name = "ape_mat", nullable = false, length = 50)
     private String apeMat;
+
+    @Convert(converter = TipoUsuarioConverter.class)
+    @Column(name = "tipo_usuario", nullable = false, columnDefinition = "tinyint")
+    private TipoUsuario tipoUsuario;
 
     @OneToOne(mappedBy = "idUsuario")
     private Empleado empleado;

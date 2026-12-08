@@ -1,5 +1,6 @@
 package com.gitlab.mcmarin21.sgbdhospital.persistance.entity;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.converter.TipoEmpleadoConverter;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -21,6 +22,7 @@ import java.util.Set;
         columnNames = {"id_usuario"})})
 public class Empleado {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_empleado", nullable = false)
     private Integer id;
 
@@ -35,8 +37,15 @@ public class Empleado {
     @Column(name = "curp_empl", nullable = false, length = 18)
     private String curpEmpl;
 
+    @Column(name = "f_nac", nullable = false)
+    private LocalDate fNac;
+
     @Column(name = "activo", nullable = false)
     private Boolean activo;
+
+    @Convert(converter = TipoEmpleadoConverter.class)
+    @Column(name = "tipo_empleado", nullable = false, columnDefinition = "tinyint")
+    private TipoEmpleado tipoEmpleado;
 
     @OneToOne(mappedBy = "idEmpleado")
     private Administrador administrador;

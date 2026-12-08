@@ -18,6 +18,7 @@ import java.util.Set;
 @Table(name = "venta", schema = "dbo")
 public class Venta {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_venta", nullable = false)
     private Integer id;
 
@@ -41,10 +42,10 @@ public class Venta {
     @Column(name = "tel_cliente", length = 15)
     private String telCliente;
 
-    @Column(name = "curo", length = 18)
-    private String curo;
+    @Column(name = "curp", length = 18)
+    private String curp;
 
-    @Column(name = "subtotal", nullable = false, precision = 18)
+    @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
 
     @Column(name = "cantidad", nullable = false)

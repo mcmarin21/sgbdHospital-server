@@ -17,6 +17,7 @@ import java.sql.Timestamp;
 @Table(name = "linea_pago", schema = "dbo")
 public class LineaPago {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_linea_pago", nullable = false)
     private Integer id;
 
@@ -24,10 +25,10 @@ public class LineaPago {
     @JoinColumn(name = "id_cita", nullable = false)
     private Cita idCita;
 
-    @Column(name = "importe", nullable = false, precision = 18)
+    @Column(name = "importe", nullable = false, precision = 10, scale = 2)
     private BigDecimal importe;
 
-    @Column(name = "monto_reembolsado", precision = 18)
+    @Column(name = "monto_reembolsado", precision = 10, scale = 2)
     private BigDecimal montoReembolsado;
 
     @Column(name = "estado", nullable = false)

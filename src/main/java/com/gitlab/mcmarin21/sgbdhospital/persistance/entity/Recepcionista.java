@@ -18,6 +18,7 @@ import java.util.Set;
         columnNames = {"id_empleado"})})
 public class Recepcionista {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_recepcionista", nullable = false)
     private Integer id;
 
