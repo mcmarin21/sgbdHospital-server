@@ -72,8 +72,8 @@ public class AdminController {
     @PostMapping(path = "/solicitud-cambio/{idSolicitud}/resolucion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Respuesta resolverCambio(Sesion sesion, @PathVariable Integer idSolicitud,
                                                   @Valid @RequestBody ResolucionRequest request) {
-        solicitudService.resolverCambio(idSolicitud, request.aprobar(), sesion.idEmpleado());
-        return Respuesta.ok(request.aprobar() ? "Solicitud aprobada" : "Solicitud rechazada");
+        return Respuesta.ok(request.aprobar() ? "Solicitud aprobada" : "Solicitud rechazada",
+                solicitudService.resolverCambio(idSolicitud, request.aprobar(), sesion.idEmpleado()));
     }
 
     @GetMapping("/vacaciones")
