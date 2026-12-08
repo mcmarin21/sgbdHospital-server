@@ -45,7 +45,7 @@ public class PacienteController {
         if (token.isEmpty()) {
             return Respuesta.fallo("Datos incorrectos", Map.of());
         }
-        LoginPacienteResponse data = new LoginPacienteResponse(token, request.curp());
+        LoginPacienteResponse data = new LoginPacienteResponse(token, request.curp().trim().toUpperCase(java.util.Locale.ROOT));
         return Respuesta.ok("Sesión iniciada", data);
     }
 
@@ -102,6 +102,14 @@ public class PacienteController {
                                             @RequestParam(required = false) String estado) {
         sesion.exigirMismoPaciente(curp);
         return pacienteService.citas(curp, desde, hasta, estado);
+    }
+
+    @PostMapping(path = "/{curp}/contrasena", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Respuesta cambiarContrasena(Sesion sesion, @PathVariable String curp,
+                                       @Valid @RequestBody CambioContrasenaRequest request) {
+        sesion.exigirMismoPaciente(curp);
+        pacienteService.cambiarContrasena(curp, request);
+        return Respuesta.ok("Contraseña actualizada");
     }
 
     @PostMapping(path = "/{curp}/baja", consumes = MediaType.APPLICATION_JSON_VALUE)

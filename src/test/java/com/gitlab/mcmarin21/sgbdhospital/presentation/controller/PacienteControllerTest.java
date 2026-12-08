@@ -191,7 +191,8 @@ class PacienteControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.error").value(false))
                 .andExpect(jsonPath("$.data.token").isString())
-                .andExpect(jsonPath("$.data.length()").value(1));
+                .andExpect(jsonPath("$.data.curp").value("ABCD010101HDFXXX01"))
+                .andExpect(jsonPath("$.data.length()").value(2));
     }
 
     @Test
@@ -449,5 +450,61 @@ class PacienteControllerTest {
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("administración")));
+    }
+
+    // ---------- Cambio de contraseña ----------
+
+    private org.springframework.test.web.servlet.ResultActions cambiarContrasena(String sesion, String actual, String nueva)
+            throws Exception {
+        return mvc.perform(post("/v1/paciente/ABCD010101HDFXXX01/contrasena")
+                .header("Authorization", sesion)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"contrasenaActual\":\"" + actual + "\",\"contrasenaNueva\":\"" + nueva + "\"}"));
+    }
+
+    @Test
+    void cambiaSuContrasenaYEntraConLaNueva() throws Exception {
+        registrar();
+        cambiarContrasena(sesion(), "secreta123", "nueva4567")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error").value(false));
+
+        mvc.perform(post("/v1/paciente/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"curp\":\"ABCD010101HDFXXX01\",\"contrasena\":\"secreta123\"}"))
+                .andExpect(status().isUnauthorized());
+        sesion("ABCD010101HDFXXX01", "nueva4567");
+    }
+
+    @Test
+    void cambioDeContrasenaRechazaLaActualIncorrecta() throws Exception {
+        registrar();
+        cambiarContrasena(sesion(), "equivocada1", "nueva4567")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("La contraseña actual no es correcta"));
+    }
+
+    @Test
+    void cambioDeContrasenaRechazaUnaNuevaQueNoCumpleLasReglas() throws Exception {
+        registrar();
+        cambiarContrasena(sesion(), "secreta123", "sinnumero").andExpect(status().isBadRequest());
+        cambiarContrasena(sesion(), "secreta123", "c0rta1").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cambioDeContrasenaRechazaLaMismaContrasena() throws Exception {
+        registrar();
+        cambiarContrasena(sesion(), "secreta123", "secreta123")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("La contraseña nueva debe ser distinta de la actual"));
+    }
+
+    @Test
+    void pacienteNoPuedeCambiarLaContrasenaDeOtro() throws Exception {
+        registrar();
+        mvc.perform(post("/v1/paciente/ZZZZ010101HDFXXX01/contrasena")
+                        .header("Authorization", sesion())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contrasenaActual\":\"secreta123\",\"contrasenaNueva\":\"nueva4567\"}"))
+                .andExpect(status().isForbidden());
     }
 }

@@ -4,6 +4,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.*;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ActualizacionPacienteRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.BajaPacienteRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CambioContrasenaRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaPacienteResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.LoginPacienteRequest;
@@ -207,6 +208,20 @@ public class PacienteService {
                         "No está configurado el motivo de baja '" + MOTIVO_BAJA_VOLUNTARIA + "'")));
         notificacionService.bajaVoluntaria(paciente);
         return respuesta(paciente);
+    }
+
+    /** El paciente cambia su contraseña; debe confirmar la actual y la nueva debe ser distinta. */
+    @Transactional
+    public void cambiarContrasena(String curpPaciente, CambioContrasenaRequest req) {
+        Paciente paciente = buscarActivo(curpPaciente);
+        Usuario usuario = paciente.getIdUsuario();
+        if (!coincide(req.contrasenaActual(), usuario.getContrasena())) {
+            throw new OperacionNoPermitidaException("La contraseña actual no es correcta");
+        }
+        if (coincide(req.contrasenaNueva(), usuario.getContrasena())) {
+            throw new OperacionNoPermitidaException("La contraseña nueva debe ser distinta de la actual");
+        }
+        usuario.setContrasena(req.contrasenaNueva());
     }
 
     // ---------- Alergias y enfermedades crónicas ----------
