@@ -55,6 +55,17 @@ class EmpleadoControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void sinSesionNoSeVenLosConsultorios() throws Exception {
+        mvc.perform(get("/v1/consultorio")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unDoctorVeElCatalogoDeConsultorios() throws Exception {
+        mvc.perform(get("/v1/consultorio").header("Authorization", token(Perfil.DOCTOR, 4)))
+                .andExpect(status().isOk());
+    }
+
     private String token(Perfil perfil, Integer idEmpleado) {
         return "Bearer " + tokenService.emitir(new Sesion(1, perfil, "Usuario", null, idEmpleado, null)).token();
     }

@@ -1,11 +1,13 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.ConsultorioRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EnfermedadCronicaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoAlergiaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoEnfermedadcRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoSangreRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ConsultorioResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class CatalogoController {
     private final TipoSangreRepository tipoSangreRepository;
     private final TipoAlergiaRepository tipoAlergiaRepository;
     private final TipoEnfermedadcRepository tipoEnfermedadcRepository;
+    private final ConsultorioRepository consultorioRepository;
 
     @GetMapping("/alergia")
     public List<CatalogoResponse> alergias() {
@@ -62,6 +65,14 @@ public class CatalogoController {
     public List<CatalogoResponse> tiposSangre() {
         return tipoSangreRepository.findAll().stream()
                 .map(t -> new CatalogoResponse(t.getId(), t.getTipo(), null))
+                .toList();
+    }
+
+    /** Consultorios por piso y número (cualquier empleado en sesión; ver SeguridadConfig). */
+    @GetMapping("/consultorio")
+    public List<ConsultorioResponse> consultorios() {
+        return consultorioRepository.findAllByOrderByPisoAscNumeroAsc().stream()
+                .map(c -> new ConsultorioResponse(c.getId(), c.getPiso(), c.getNumero()))
                 .toList();
     }
 }
