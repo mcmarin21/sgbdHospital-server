@@ -26,6 +26,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -80,19 +81,16 @@ public class NotificacionService {
 
     /** RF 1.2.2: al registrar el pago se envía el comprobante de la cita. */
     public void citaPagada(String correo, ComprobanteCitaResponse c) {
-        StringBuilder politica = new StringBuilder();
-        c.politicaCancelacion().forEach(p -> politica.append("  - ").append(p).append("\n"));
-//        enviar(correo,
-//                "Comprobante de tu cita " + c.folio(),
-//                "Hola " + c.paciente() + ",\n\n"
-//                        + "Recibimos tu pago de $" + dinero(c.importe()) + ". Este es tu comprobante:\n\n"
-//                        + "Folio: " + c.folio() + "\n"
-//                        + "Paciente: " + c.paciente() + "\n"
-//                        + "Doctor: " + c.doctor() + " (" + c.especialidad() + ")\n"
-//                        + "Fecha: " + c.fecha() + "\n"
-//                        + "Horario: " + c.horaInicio() + " a " + c.horaFin() + "\n"
-//                        + "Consultorio: " + c.consultorio() + ", piso " + c.piso() + "\n\n"
-//                        + "Política de cancelación:\n" + politica);
+        enviar(correo, "cita-pagada", variables(
+                "nombrePaciente", c.paciente(),
+                "folio", c.folio(),
+                "fecha", dia(c.fecha()),
+                "horario", c.horaInicio() + " a " + c.horaFin(),
+                "nombreDoctor", c.doctor(),
+                "especialidad", c.especialidad(),
+                "piso", c.piso(),
+                "consultorio", c.consultorio(),
+                "importe", dinero(c.importe())));
     }
 
     public void citaCancelada(Cita cita, LineaPago linea) {
@@ -111,7 +109,7 @@ public class NotificacionService {
                 "citaId", cita.getId(),
                 "nombre", nombre(cita.getCurp().getIdUsuario()),
                 "motivoReembolso", reembolso,
-                "montoReembolso",cantReembolso
+                "montoReembolsado", new BigDecimal(dinero(cantReembolso))
         ));
 //        enviar(cita.getCurp().getCorreo(),
 //                "Cita " + cita.getId() + " cancelada",
@@ -123,58 +121,54 @@ public class NotificacionService {
     public void pagoVencido(LineaPagoRepository.CitaVencida c) {
         long faltas = c.getFaltas();
         String sancion = Boolean.TRUE.equals(c.getDadoDeBaja())
-                ? "Acumulaste " + FALTAS_PARA_BAJA + " citas no pagadas, así que fuiste dado de baja por la "
-                        + "administración. Tus citas pendientes se cancelaron sin devolución."
-                : "Al acumular " + FALTAS_PARA_BAJA + " citas canceladas por falta de pago se te dará de baja "
-                        + "y tus citas pendientes se cancelarán sin devolución.";
-//        enviar(c.getCorreo(),
-//                "Cita " + c.getIdCita() + " cancelada por falta de pago",
-//                "Hola " + c.getNombrePaciente() + ",\n\n"
-//                        + "Tu cita de " + c.getEspecialidad() + " del " + fecha(c.getFecha())
-//                        + " se canceló porque no se pagó a tiempo.\n"
-//                        + "Citas canceladas por falta de pago acumuladas: " + faltas + " de " + FALTAS_PARA_BAJA + ".\n"
-//                        + sancion + "\n");
+                ? "Acumuló " + FALTAS_PARA_BAJA + " citas no pagadas, por lo que fue dado(a) de baja por la "
+                        + "administración. Sus citas pendientes se cancelaron sin devolución."
+                : "Al acumular " + FALTAS_PARA_BAJA + " citas canceladas por falta de pago se le dará de baja "
+                        + "y sus citas pendientes se cancelarán sin devolución.";
+        enviar(c.getCorreo(), "cita-no-pagada", variables(
+                "nombrePaciente", c.getNombrePaciente(),
+                "citaId", c.getIdCita(),
+                "especialidad", c.getEspecialidad(),
+                "fecha", fecha(c.getFecha()),
+                "faltas", faltas,
+                "faltasParaBaja", FALTAS_PARA_BAJA,
+                "sancion", sancion));
     }
 
     /** RF 1.2.2 y 1.1.8.1: la recepción canceló en representación del doctor (o por su emergencia). */
     public void canceladaPorDoctor(CitaRepository.CitaCanceladaDoctor c) {
         String reembolso = c.getMontoReembolsado() == null
                 ? "La cita no estaba pagada, así que no hay cobro."
-                : "Se te devolverá el 100 % de tu pago: $" + dinero(c.getMontoReembolsado()) + ".";
-//        enviar(c.getCorreo(),
-//                "Cita " + c.getIdCita() + " cancelada por el doctor",
-//                "Hola " + c.getNombrePaciente() + ",\n\n"
-//                        + "Tu cita de " + c.getEspecialidad() + " del " + fecha(c.getFecha())
-//                        + " fue cancelada por el doctor.\n" + reembolso + "\n"
-//                        + "Puedes agendar una nueva cita cuando lo necesites.\n");
+                : "Se le devolverá el 100 % de su pago: $" + dinero(c.getMontoReembolsado()) + ".";
+        enviar(c.getCorreo(), "cita-cancelada-por-doctor", variables(
+                "nombrePaciente", c.getNombrePaciente(),
+                "citaId", c.getIdCita(),
+                "especialidad", c.getEspecialidad(),
+                "fecha", fecha(c.getFecha()),
+                "reembolso", reembolso));
     }
 
     /** RF 1.2.2: a los 16 minutos sin pasar a atención la cita queda como "No acudió". */
     public void noAcudio(CitaRepository.CitaAfectada c) {
-//        enviar(c.getCorreo(),
-//                "No acudiste a tu cita " + c.getIdCita(),
-//                "Hola " + c.getNombrePaciente() + ",\n\n"
-//                        + "Tu cita de " + c.getEspecialidad() + " del " + fecha(c.getFecha())
-//                        + " se canceló porque no te presentaste dentro de los 15 minutos de tolerancia.\n"
-//                        + "El pago no se devuelve.\n");
+        enviar(c.getCorreo(), "no-acudio", variables(
+                "nombrePaciente", c.getNombrePaciente(),
+                "citaId", c.getIdCita(),
+                "especialidad", c.getEspecialidad(),
+                "fecha", fecha(c.getFecha())));
     }
 
     // ---------- Pacientes ----------
 
     /** RF 1.2.1: al cumplir 18 años debe actualizar sus medios de contacto. */
     public void mayoriaDeEdad(PacienteRepository.PacienteMayorDeEdad p) {
-//        enviar(p.getCorreo(),
-//                "Actualiza tus datos de contacto",
-//                "Hola " + p.getNombrePaciente() + ",\n\n"
-//                        + "Ya cumpliste 18 años. Actualiza tu correo electrónico y teléfono a tus datos personales "
-//                        + "(hoy están los de " + p.getTutor() + "). Hasta que lo hagas no podrás agendar citas.\n");
+        enviar(p.getCorreo(), "mayoria-de-edad", variables(
+                "nombrePaciente", p.getNombrePaciente(),
+                "tutor", p.getTutor()));
     }
 
     public void bajaVoluntaria(Paciente paciente) {
-//        enviar(paciente.getCorreo(),
-//                "Tu cuenta fue dada de baja",
-//                "Hola " + nombre(paciente.getIdUsuario()) + ",\n\n"
-//                        + "Confirmamos tu baja del sistema del hospital. Puedes volver a registrarte cuando quieras.\n");
+        enviar(paciente.getCorreo(), "baja-voluntaria", variables(
+                "nombrePaciente", nombre(paciente.getIdUsuario())));
     }
 
     // ---------- Estudios ----------
@@ -189,13 +183,11 @@ public class NotificacionService {
             return;
         }
         Venta v = e.getIdVenta();
-//        enviar(e.getCorreo(),
-//                "Resultados de tu estudio: " + e.getIdServicio().getNombre(),
-//                "Hola " + v.getNombre() + " " + v.getApePat() + ",\n\n"
-//                        + "Tu estudio de " + e.getIdServicio().getNombre() + " ya se realizó.\n"
-//                        + "Puedes recoger los resultados en la recepción a partir del " + dia(e.getFDisponible())
-//                        + " y hasta el " + dia(e.getFLimite()) + " (7 días hábiles).\n"
-//                        + "Solo se entregan una vez; si no los recoges en ese plazo, se destruyen.\n");
+        enviar(e.getCorreo(), "resultados-estudio", variables(
+                "nombre", v.getNombre() + " " + v.getApePat(),
+                "estudio", e.getIdServicio().getNombre(),
+                "fDisponible", dia(e.getFDisponible()),
+                "fLimite", dia(e.getFLimite())));
     }
 
     // ---------- Utilidades ----------
@@ -229,6 +221,16 @@ public class NotificacionService {
                 + " (" + doctor.getIdEspecialidad().getNombre() + ")\n"
                 + (consultorio == null ? "" : "Consultorio: " + consultorio.getNumero()
                         + ", piso " + consultorio.getPiso() + "\n");
+    }
+
+    /** Variables de la plantilla de Resend en pares clave, valor; a diferencia de Map.of acepta valores nulos (van vacíos). */
+    private static Map<String, Object> variables(Object... claveValor) {
+        Map<String, Object> vars = new LinkedHashMap<>();
+        for (int i = 0; i < claveValor.length; i += 2) {
+            Object valor = claveValor[i + 1];
+            vars.put((String) claveValor[i], valor == null ? "" : valor);
+        }
+        return vars;
     }
 
     private static String nombre(Usuario u) {
