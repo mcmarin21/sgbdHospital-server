@@ -16,7 +16,7 @@ public interface PacienteRepository extends JpaRepository<Paciente, String> {
     @Query(value = "UPDATE dbo.paciente SET curp = :nueva WHERE curp = :actual", nativeQuery = true)
     int cambiarCurp(@Param("actual") String curpActual, @Param("nueva") String curpNueva);
 
-    /** Búsqueda de la recepción y la administración por CURP o nombre (texto vacío = todos). */
+    /** Búsqueda de la recepción y la administración por CURP o nombre (texto vacío = todos); el nombre sin distinguir acentos. */
     @Query(value = """
             SELECT TOP 100 p.curp, CONCAT(u.nombre, ' ', u.ape_pat, ' ', u.ape_mat) AS nombreCompleto,
                    p.f_nac AS fNac, p.telefono, p.correo, p.tutor, p.f_baja AS fBaja
@@ -24,7 +24,8 @@ public interface PacienteRepository extends JpaRepository<Paciente, String> {
             INNER JOIN dbo.usuario u ON u.id_usuario = p.id_usuario
             WHERE :texto = ''
                OR p.curp LIKE CONCAT(:texto, '%')
-               OR CONCAT(u.nombre, ' ', u.ape_pat, ' ', u.ape_mat) LIKE CONCAT('%', :texto, '%')
+               OR CONCAT(u.nombre, ' ', u.ape_pat, ' ', u.ape_mat) COLLATE Modern_Spanish_CI_AI
+                  LIKE CONCAT('%', :texto, '%') COLLATE Modern_Spanish_CI_AI
             ORDER BY u.ape_pat, u.ape_mat, u.nombre
             """, nativeQuery = true)
     List<PacienteResumen> buscar(@Param("texto") String texto);
