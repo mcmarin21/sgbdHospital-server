@@ -20,6 +20,8 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.SolEmergenciaRep
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaCanceladaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EmergenciaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SolicitudCambioRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EmpleadoAccionResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ResolucionCambioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SolicitudCambioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.VacacionesRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.VacacionesResponse;
@@ -119,6 +121,14 @@ public class SolicitudService {
             }
             cambios.put("ventanilla", req.ventanilla().toString());
         }
+        if (req.turno() != null) {
+            String actual = empleadoRepository.turnoDe(idEmpleado);
+            if (String.valueOf(req.turno().codigo()).equals(actual)) {
+                throw new OperacionNoPermitidaException(
+                        "Ya estás en el turno " + EmpleadoAdminService.nombre(req.turno()));
+            }
+            cambios.put("turno", String.valueOf(req.turno().codigo()));
+        }
         if (cambios.isEmpty()) {
             throw new OperacionNoPermitidaException("Indica al menos un dato a cambiar");
         }
@@ -156,7 +166,7 @@ public class SolicitudService {
 
     /** Al aprobar se vuelven a revisar los conflictos (pudieron cambiar desde que se pidió). */
     @Transactional
-    public SolicitudCambioResponse resolverCambio(Integer idSolicitud, boolean aprobar, Integer idAdministrador) {
+    public ResolucionCambioResponse resolverCambio(Integer idSolicitud, boolean aprobar, Integer idAdministrador) {
         SolCambioDatos s = solCambioDatosRepository.findById(idSolicitud)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la solicitud " + idSolicitud));
         exigirPendiente(s.getEstado());
@@ -166,10 +176,20 @@ public class SolicitudService {
             s.setEstado(RECHAZADA);
             s.setIdResolvio(empleadoRepository.getReferenceById(idAdministrador));
             s.setFResolucion(ahora());
-            return toResponse(s);
+            return new ResolucionCambioResponse(toResponse(s), List.of());
         }
 
         empleadoActivo(idEmpleado);
+        if ("turno".equals(s.getCampo())) {
+            // Mismo cambio que hace la administración directamente: revisa consultorio o ventanilla y cancela
+            // las citas del doctor fuera del nuevo turno.
+            EmpleadoAccionResponse r = empleadoAdminService.cambiarTurno(
+                    idEmpleado, Turno.deCodigo(s.getValorNuevo().charAt(0)));
+            s.setEstado(APROBADA);
+            s.setIdResolvio(empleadoRepository.getReferenceById(idAdministrador));
+            s.setFResolucion(ahora());
+            return new ResolucionCambioResponse(toResponse(s), r.citasCanceladas());
+        }
         Turno turno = empleadoAdminService.turnoDe(idEmpleado);
         switch (s.getCampo()) {
             case "curp" -> empleadoAdminService.exigirCurpLibre(s.getValorNuevo());
@@ -198,7 +218,7 @@ public class SolicitudService {
         solCambioDatosRepository.aplicar(idSolicitud, idAdministrador);
         // El procedimiento cambió la BD por fuera de JPA: se vuelve a leer la solicitud
         entityManager.refresh(s);
-        return toResponse(s);
+        return new ResolucionCambioResponse(toResponse(s), List.of());
     }
 
     // ---------- Vacaciones ----------

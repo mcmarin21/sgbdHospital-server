@@ -74,11 +74,14 @@ public class EstudioService {
         if (doctor == null) {
             throw new OperacionNoPermitidaException("Solo un doctor registra la realización de estudios");
         }
+        // Antes de tocar el estudio: la consulta nativa guarda los cambios pendientes, y un estudio en 'R' sin
+        // fecha límite viola CHK_estudio_datos.
+        LocalDate fLimite = estudioRepository.sumarDiasHabiles(fDisponible, DIAS_HABILES_PARA_RECOGER);
         e.setCedulaProfesional(doctor);
         e.setEstado(LISTO);
         e.setFRealizacion(LocalDateTime.now());
         e.setFDisponible(fDisponible);
-        e.setFLimite(estudioRepository.sumarDiasHabiles(fDisponible, DIAS_HABILES_PARA_RECOGER));
+        e.setFLimite(fLimite);
         estudioRepository.saveAndFlush(e);
         notificacionService.estudioListo(e);
         return vista(idEstudio);
