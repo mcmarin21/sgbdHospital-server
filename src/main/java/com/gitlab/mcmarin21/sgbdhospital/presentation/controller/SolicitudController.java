@@ -67,7 +67,8 @@ public class SolicitudController {
     @PostMapping(path = "/emergencia/{idSolicitud}/resolucion", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Respuesta resolverEmergencia(Sesion sesion, @PathVariable Integer idSolicitud,
                                                  @Valid @RequestBody ResolucionRequest request) {
-        solicitudService.resolverEmergencia(idSolicitud, request.aprobar(), sesion.idEmpleado());
-        return Respuesta.ok(request.aprobar() ? "Emergencia aprobada" : "Emergencia rechazada");
+        EmergenciaResponse resuelta =
+                solicitudService.resolverEmergencia(idSolicitud, request.aprobar(), sesion.idEmpleado());
+        return Respuesta.ok(request.aprobar() ? "Emergencia aprobada" : "Emergencia rechazada", resuelta);
     }
 }
