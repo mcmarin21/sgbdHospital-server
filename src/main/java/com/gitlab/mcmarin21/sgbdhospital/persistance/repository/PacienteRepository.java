@@ -11,6 +11,10 @@ import java.util.List;
 
 public interface PacienteRepository extends JpaRepository<Paciente, String> {
 
+    /** Paciente registrado y sin baja: esa persona no puede ser también empleado. */
+    @Query("select count(p) > 0 from Paciente p where upper(p.curp) = upper(:curp) and p.fBaja is null")
+    boolean esPacienteActivo(@Param("curp") String curp);
+
     /** Corrige la CURP (llave primaria); las citas, alergias, enfermedades e historial cambian por ON UPDATE CASCADE. */
     @Modifying
     @Query(value = "UPDATE dbo.paciente SET curp = :nueva WHERE curp = :actual", nativeQuery = true)

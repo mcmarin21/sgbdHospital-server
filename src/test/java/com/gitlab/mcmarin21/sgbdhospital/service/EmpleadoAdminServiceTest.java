@@ -39,6 +39,7 @@ class EmpleadoAdminServiceTest {
     @Mock EspecialidadRepository especialidadRepository;
     @Mock ConsultorioRepository consultorioRepository;
     @Mock NotificacionService notificacionService;
+    @Mock PacienteRepository pacienteRepository;
     @InjectMocks EmpleadoAdminService service;
 
     @BeforeEach
@@ -101,5 +102,15 @@ class EmpleadoAdminServiceTest {
         assertThatThrownBy(() -> service.altaDoctor(new AltaDoctorRequest("Ana", "Pérez", "Gil",
                 "PEGA900101MDFRLN01", LocalDate.of(1990, 1, 1), "Clave2026x", Turno.MATUTINO, "8564321", 1, 1)))
                 .isInstanceOf(RecursoDuplicadoException.class);
+    }
+
+    @Test
+    void unPacienteNoPuedeSerEmpleado() {
+        when(pacienteRepository.esPacienteActivo("PEGA900101MDFRLN01")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.altaDoctor(new AltaDoctorRequest("Ana", "Pérez", "Gil",
+                "PEGA900101MDFRLN01", LocalDate.of(1990, 1, 1), "Clave2026x", Turno.MATUTINO, "1234567", 1, 1)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("paciente");
     }
 }

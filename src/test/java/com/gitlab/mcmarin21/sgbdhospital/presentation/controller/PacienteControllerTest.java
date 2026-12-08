@@ -7,6 +7,7 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoAlergia;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoEnfermedadc;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.TipoSangre;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EmpleadoRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.MotivoBajaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.PacienteRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoAlergiaRepository;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import com.jayway.jsonpath.JsonPath;
@@ -72,6 +74,7 @@ class PacienteControllerTest {
     @Autowired MockMvc mvc;
     @Autowired TipoSangreRepository tipoSangreRepository;
     @Autowired PacienteRepository pacienteRepository;
+    @MockitoSpyBean EmpleadoRepository empleadoRepository;
     @Autowired MotivoBajaRepository motivoBajaRepository;
     @Autowired AlergiaRepository alergiaRepository;
     @Autowired TipoAlergiaRepository tipoAlergiaRepository;
@@ -148,6 +151,16 @@ class PacienteControllerTest {
         registrar();
         mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void unEmpleadoNoPuedeRegistrarseComoPaciente() throws Exception {
+        org.mockito.Mockito.doReturn(true).when(empleadoRepository)
+                .existsByCurpEmplIgnoreCaseAndActivoTrue(org.mockito.ArgumentMatchers.anyString());
+
+        mvc.perform(post("/v1/paciente").contentType(MediaType.APPLICATION_JSON).content(REGISTRO))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("empleado")));
     }
 
     @Test
