@@ -298,10 +298,14 @@ public class CitaService {
                 c.getEstadoPago(), c.getFVencimiento(), c.getFPago(), c.getMontoReembolsado());
     }
 
+    /** Citas de hoy: las de un paciente, o todas si no se indica CURP (lista de la recepción). */
     @Transactional(readOnly = true)
     public List<CitaDelDiaResponse> citasDelDia(String curpPaciente) {
-        String curp = curpPaciente.trim().toUpperCase(Locale.ROOT);
-        return citaRepository.findDelDiaPaciente(curp, LocalDate.now(clock)).stream()
+        LocalDate hoy = LocalDate.now(clock);
+        List<CitaRepository.CitaDelDia> citas = curpPaciente == null || curpPaciente.isBlank()
+                ? citaRepository.findDelDia(hoy)
+                : citaRepository.findDelDiaPaciente(curpPaciente.trim().toUpperCase(Locale.ROOT), hoy);
+        return citas.stream()
                 .map(c -> new CitaDelDiaResponse(
                         c.getIdCita(),
                         c.getFecha(),

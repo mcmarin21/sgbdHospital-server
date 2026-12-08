@@ -489,6 +489,31 @@ class CitaServiceTest {
                 .isInstanceOf(RecursoNoEncontradoException.class);
     }
 
+    private static CitaRepository.CitaDelDia citaDelDia(int id, String curp) {
+        CitaRepository.CitaDelDia c = mock(CitaRepository.CitaDelDia.class);
+        when(c.getIdCita()).thenReturn(id);
+        when(c.getCurp()).thenReturn(curp);
+        return c;
+    }
+
+    @Test
+    void citasDelDiaSinCurpRegresaTodasLasDeHoy() {
+        List<CitaRepository.CitaDelDia> todas = List.of(citaDelDia(1, CURP), citaDelDia(2, "OTRA900101HDFXXX01"));
+        when(citaRepository.findDelDia(AHORA.toLocalDate())).thenReturn(todas);
+
+        assertThat(citaService.citasDelDia(null)).extracting("idCita").containsExactly(1, 2);
+        assertThat(citaService.citasDelDia("  ")).hasSize(2);
+        verify(citaRepository, never()).findDelDiaPaciente(anyString(), any());
+    }
+
+    @Test
+    void citasDelDiaConCurpSoloLasDelPaciente() {
+        List<CitaRepository.CitaDelDia> suyas = List.of(citaDelDia(1, CURP));
+        when(citaRepository.findDelDiaPaciente(CURP, AHORA.toLocalDate())).thenReturn(suyas);
+
+        assertThat(citaService.citasDelDia(CURP.toLowerCase())).extracting("idCita").containsExactly(1);
+    }
+
     private static Usuario usuario(String nombre, String apePat, String apeMat) {
         Usuario u = new Usuario();
         u.setNombre(nombre);

@@ -148,6 +148,23 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
             """, nativeQuery = true)
     List<CitaDelDia> findDelDiaPaciente(@Param("curp") String curp, @Param("fecha") LocalDate fecha);
 
+    /** Todas las citas de ese día (para la recepción), misma forma que {@link #findDelDiaPaciente}. */
+    @Query(value = """
+            SELECT id_cita            AS idCita,
+                   fecha,
+                   estado,
+                   curp,
+                   nombre_paciente    AS nombrePaciente,
+                   cedula_profesional AS cedulaProfesional,
+                   nombre_doctor      AS nombreDoctor,
+                   especialidad,
+                   piso,
+                   consultorio
+            FROM dbo.f_citas_del_dia(:fecha)
+            ORDER BY fecha
+            """, nativeQuery = true)
+    List<CitaDelDia> findDelDia(@Param("fecha") LocalDate fecha);
+
     /**
      * Ejecuta dbo.sp_cancelar_citas_doctor para una sola cita (la recepción cancela en
      * representación del doctor). Devuelve la cita cancelada, o nada si ya no se podía cancelar.

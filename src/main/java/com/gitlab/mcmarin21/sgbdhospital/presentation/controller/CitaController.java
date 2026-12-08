@@ -60,7 +60,7 @@ public class CitaController {
     }
 
     @GetMapping("/dia")
-    public List<CitaDelDiaResponse> citasDelDia(@RequestParam String curp) {
+    public List<CitaDelDiaResponse> citasDelDia(@RequestParam(required = false) String curp) {
         return citaService.citasDelDia(curp);
     }
 
