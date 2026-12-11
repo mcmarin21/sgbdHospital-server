@@ -1,16 +1,20 @@
 package com.gitlab.mcmarin21.sgbdhospital.presentation.controller;
 
+import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.Turno;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.AlergiaRepository;
+import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.ConsultorioRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.EnfermedadCronicaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoAlergiaRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoEnfermedadcRepository;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.TipoSangreRepository;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CatalogoResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ConsultorioResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -27,6 +31,7 @@ public class CatalogoController {
     private final TipoSangreRepository tipoSangreRepository;
     private final TipoAlergiaRepository tipoAlergiaRepository;
     private final TipoEnfermedadcRepository tipoEnfermedadcRepository;
+    private final ConsultorioRepository consultorioRepository;
 
     @GetMapping("/alergia")
     public List<CatalogoResponse> alergias() {
@@ -62,6 +67,19 @@ public class CatalogoController {
     public List<CatalogoResponse> tiposSangre() {
         return tipoSangreRepository.findAll().stream()
                 .map(t -> new CatalogoResponse(t.getId(), t.getTipo(), null))
+                .toList();
+    }
+
+    /**
+     * Consultorios por piso y número (cualquier empleado en sesión). Con turno, solo los que no ocupa un doctor
+     * activo de ese turno (para dar de alta a un doctor).
+     */
+    @GetMapping("/consultorio")
+    public List<ConsultorioResponse> consultorios(@RequestParam(required = false) Turno turno) {
+        return (turno == null
+                ? consultorioRepository.findAllByOrderByPisoAscNumeroAsc()
+                : consultorioRepository.findLibresEnTurno(turno)).stream()
+                .map(c -> new ConsultorioResponse(c.getId(), c.getPiso(), c.getNumero()))
                 .toList();
     }
 }

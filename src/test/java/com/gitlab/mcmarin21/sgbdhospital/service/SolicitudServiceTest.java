@@ -4,7 +4,10 @@ import com.gitlab.mcmarin21.sgbdhospital.persistance.entity.*;
 import com.gitlab.mcmarin21.sgbdhospital.persistance.repository.*;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.CitaCanceladaResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EmergenciaResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.EmpleadoAccionResponse;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.ResolucionCambioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SolicitudCambioRequest;
+import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.SolicitudCambioResponse;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.VacacionesRequest;
 import com.gitlab.mcmarin21.sgbdhospital.presentation.dto.VacacionesResponse;
 import com.gitlab.mcmarin21.sgbdhospital.service.exception.OperacionNoPermitidaException;
@@ -18,7 +21,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -177,7 +182,7 @@ class SolicitudServiceTest {
     @Test
     void doctorNoPideCambioDeVentanilla() {
         assertThatThrownBy(() -> solicitudService.solicitarCambio(ID_DOCTOR,
-                new SolicitudCambioRequest(null, null, null, null, null, null, null, null, 3)))
+                new SolicitudCambioRequest(null, null, null, null, null, null, null, null, 3, null)))
                 .isInstanceOf(OperacionNoPermitidaException.class);
     }
 
@@ -196,6 +201,54 @@ class SolicitudServiceTest {
         assertThatThrownBy(() -> solicitudService.resolverCambio(1, true, 21))
                 .isInstanceOf(OperacionNoPermitidaException.class);
         verify(solCambioDatosRepository, never()).aplicar(anyInt(), anyInt());
+    }
+
+    @Test
+    void elEmpleadoPideCambioDeTurno() {
+        when(empleadoRepository.turnoDe(ID_DOCTOR)).thenReturn("M");
+        when(solCambioDatosRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<SolicitudCambioResponse> r = solicitudService.solicitarCambio(ID_DOCTOR,
+                new SolicitudCambioRequest(null, null, null, null, null, null, null, null, null, Turno.VESPERTINO));
+
+        assertThat(r).singleElement().satisfies(sol -> {
+            assertThat(sol.campo()).isEqualTo("turno");
+            assertThat(sol.valorNuevo()).isEqualTo("V");
+        });
+    }
+
+    @Test
+    void noSePideElTurnoQueYaTiene() {
+        when(empleadoRepository.turnoDe(ID_DOCTOR)).thenReturn("M");
+
+        assertThatThrownBy(() -> solicitudService.solicitarCambio(ID_DOCTOR,
+                new SolicitudCambioRequest(null, null, null, null, null, null, null, null, null, Turno.MATUTINO)))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessageContaining("matutino");
+    }
+
+    @Test
+    void alAprobarElTurnoSeCambiaYSeRegresanLasCitasCanceladas() {
+        SolCambioDatos s = new SolCambioDatos();
+        s.setId(1);
+        s.setIdEmpleado(empleado);
+        s.setCampo("turno");
+        s.setValorNuevo("V");
+        s.setEstado('P');
+        when(solCambioDatosRepository.findById(1)).thenReturn(Optional.of(s));
+        CitaCanceladaResponse cita = new CitaCanceladaResponse(9, LocalDateTime.now().plusDays(2), "HERJ851120HDFRMS08",
+                "José Luis Hernández", "Oftalmología", new BigDecimal("350.00"));
+        when(empleadoAdminService.cambiarTurno(ID_DOCTOR, Turno.VESPERTINO))
+                .thenReturn(new EmpleadoAccionResponse(null, List.of(cita)));
+        when(empleadoRepository.getReferenceById(21)).thenReturn(new Empleado());
+
+        ResolucionCambioResponse r = solicitudService.resolverCambio(1, true, 21);
+
+        verify(empleadoAdminService).cambiarTurno(ID_DOCTOR, Turno.VESPERTINO);
+        verify(solCambioDatosRepository, never()).aplicar(anyInt(), anyInt());
+        assertThat(s.getEstado()).isEqualTo('A');
+        assertThat(s.getFResolucion()).isNotNull();
+        assertThat(r.citasCanceladas()).containsExactly(cita);
     }
 
     private SolEmergencia emergencia(LocalDate fecha) {

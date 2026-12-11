@@ -19,6 +19,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
@@ -29,7 +30,14 @@ public class GlobalExceptionHandler {
         Map<String, String> errores = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(e -> errores.putIfAbsent(e.getField(), e.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Datos inválidos", errores);
+        // Errores de objeto (sin campo), p. ej. validaciones de clase
+        ex.getBindingResult().getGlobalErrors()
+                .forEach(e -> errores.putIfAbsent(e.getObjectName(), e.getDefaultMessage()));
+        // El mensaje lleva la causa para que el cliente la pueda mostrar tal cual (RF 1.2.2: error con la causa)
+        String detalle = errores.entrySet().stream()
+                .map(e -> e.getKey() + ": " + e.getValue())
+                .collect(Collectors.joining("; "));
+        return build(HttpStatus.BAD_REQUEST, detalle.isEmpty() ? "Datos inválidos" : "Datos inválidos: " + detalle, errores);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

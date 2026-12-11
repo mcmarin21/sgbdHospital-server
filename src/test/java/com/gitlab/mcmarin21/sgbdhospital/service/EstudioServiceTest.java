@@ -78,6 +78,20 @@ class EstudioServiceTest {
     }
 
     @Test
+    void laFechaLimiteSeCalculaAntesDeMarcarElEstudioComoRealizado() {
+        // La consulta nativa hace que Hibernate guarde antes los cambios pendientes; si el estudio ya estuviera
+        // en 'R' sin fecha límite, SQL Server lo rechazaría por CHK_estudio_datos.
+        when(estudioRepository.sumarDiasHabiles(any(), eq(7))).thenAnswer(inv -> {
+            assertThat(estudio.getEstado()).as("estado al calcular la fecha límite").isEqualTo('P');
+            return ((LocalDate) inv.getArgument(0)).plusDays(9);
+        });
+
+        service.registrarRealizacion(7, HOY.plusDays(2), DOCTOR);
+
+        assertThat(estudio.getFLimite()).isEqualTo(HOY.plusDays(11));
+    }
+
+    @Test
     void unEstudioYaRealizadoNoSeVuelveARegistrar() {
         estudio.setEstado('R');
 

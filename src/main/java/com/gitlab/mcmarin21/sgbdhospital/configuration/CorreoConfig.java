@@ -23,7 +23,6 @@ public class CorreoConfig {
             log.warn("Sin RESEND_API_KEY: los correos solo se escriben en el log");
             return new LogCanalNotificacion();
         }
-        log.info("Correos con Resend, remitente {}", remitente);
-        return new ResendCanalNotificacion(apiKey, remitente);
+        return new ResendCanalNotificacion(apiKey);
     }
 }
