@@ -17,8 +17,7 @@ import org.springframework.context.annotation.Configuration;
 public class CorreoConfig {
 
     @Bean
-    CanalNotificacion canalNotificacion(@Value("${resend.api-key:}") String apiKey,
-                                        @Value("${hospital.correo.remitente}") String remitente) {
+    CanalNotificacion canalNotificacion(@Value("${resend.api-key:}") String apiKey) {
         if (apiKey.isBlank()) {
             log.warn("Sin RESEND_API_KEY: los correos solo se escriben en el log");
             return new LogCanalNotificacion();

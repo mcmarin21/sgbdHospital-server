@@ -12,13 +12,13 @@ class CorreoConfigTest {
 
     @Test
     void sinLlaveLosCorreosSoloVanAlLog() {
-        assertThat(config.canalNotificacion(" ", "Hospital <onboarding@resend.dev>"))
+        assertThat(config.canalNotificacion(" "))
                 .isInstanceOf(LogCanalNotificacion.class);
     }
 
     @Test
     void conLlaveSeMandanConResend() {
-        assertThat(config.canalNotificacion("re_prueba", "Hospital <onboarding@resend.dev>"))
+        assertThat(config.canalNotificacion("re_prueba"))
                 .isInstanceOf(ResendCanalNotificacion.class);
     }
 }
