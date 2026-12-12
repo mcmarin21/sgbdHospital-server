@@ -22,11 +22,12 @@ public class CorsConfig implements WebMvcConfigurer {
         resolvers.add(sesionArgumentResolver);
     }
 
-    @Value("${cors.allowed_origin:}") String allowedOrigin;
+    @Value("${cors.allowed_origin:}")
+    String[] allowedOrigins;
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
-                .allowedOrigins(allowedOrigin)
+                .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*");
     }
